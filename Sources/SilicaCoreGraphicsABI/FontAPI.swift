@@ -163,15 +163,15 @@ internal func fontObject(_ reference: SilicaCGFontRef?) -> FontObject? {
 
 @c @implementation public func CGFontGetFontBBox(_ font: SilicaCGFontRef?) -> CGRect {
     guard let box = fontObject(font)?.scaledFont.fontBBox else { return CGRectZero }
-    return CGRect(origin: CGPoint(x: Double(box.x), y: Double(box.y)), size: CGSize(width: Double(box.width), height: Double(box.height)))
+    return CGRect(origin: CGPoint(x: NativeCGFloat(box.x), y: NativeCGFloat(box.y)), size: CGSize(width: NativeCGFloat(box.width), height: NativeCGFloat(box.height)))
 }
 
-@c @implementation public func CGFontGetItalicAngle(_ font: SilicaCGFontRef?) -> Double {
-    fontObject(font)?.scaledFont.italicAngle ?? 0
+@c @implementation public func CGFontGetItalicAngle(_ font: SilicaCGFontRef?) -> NativeCGFloat {
+    NativeCGFloat(fontObject(font)?.scaledFont.italicAngle ?? 0)
 }
 
 /// FreeType has no stem width: zero, as Apple gives for most TrueType fonts.
-@c @implementation public func CGFontGetStemV(_ font: SilicaCGFontRef?) -> Double {
+@c @implementation public func CGFontGetStemV(_ font: SilicaCGFontRef?) -> NativeCGFloat {
     0
 }
 
@@ -180,8 +180,8 @@ internal func fontObject(_ reference: SilicaCGFontRef?) -> FontObject? {
     guard let font = fontObject(font), let glyphs, let bboxes, count >= 0 else { return false }
     let boxes = font.scaledFont.boundingBoxes(for: (0 ..< count).map { glyphs[$0] })
     for (index, box) in boxes.enumerated() {
-        bboxes[index] = CGRect(origin: CGPoint(x: Double(box.x), y: Double(box.y)),
-                               size: CGSize(width: Double(box.width), height: Double(box.height)))
+        bboxes[index] = CGRect(origin: CGPoint(x: NativeCGFloat(box.x), y: NativeCGFloat(box.y)),
+                               size: CGSize(width: NativeCGFloat(box.width), height: NativeCGFloat(box.height)))
     }
     return true
 }
