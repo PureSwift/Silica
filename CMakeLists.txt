@@ -37,6 +37,7 @@ if(SILICA_BUILD_COREGRAPHICS)
     message(FATAL_ERROR "libCoreGraphics draws with SilicaCairo: set SILICA_BUILD_CAIRO, or turn off SILICA_BUILD_COREGRAPHICS")
   endif()
   enable_language(C)
+  option(SILICA_BUILD_COREGRAPHICS_DEMO "Build coregraphics-demo, a C program drawing with libCoreGraphics (Examples/CoreGraphicsDemo)" OFF)
 endif()
 
 set(CMAKE_Swift_LANGUAGE_VERSION 6)
@@ -49,3 +50,7 @@ set(CMAKE_Swift_MODULE_DIRECTORY ${CMAKE_BINARY_DIR}/swift)
 include(SilicaSupport)
 
 add_subdirectory(Sources)
+
+if(SILICA_BUILD_COREGRAPHICS AND SILICA_BUILD_COREGRAPHICS_DEMO)
+  add_subdirectory(Examples/CoreGraphicsDemo)
+endif()
