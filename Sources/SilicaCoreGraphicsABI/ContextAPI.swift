@@ -303,16 +303,16 @@ internal func contextObject(_ reference: SilicaCGContextRef?) -> ContextObject? 
 
 // MARK: Transform
 
-@c @implementation public func CGContextScaleCTM(_ c: SilicaCGContextRef?, _ sx: Double, _ sy: Double) {
-    contextObject(c)?.context.scaleBy(x: sx, y: sy)
+@c @implementation public func CGContextScaleCTM(_ c: SilicaCGContextRef?, _ sx: NativeCGFloat, _ sy: NativeCGFloat) {
+    contextObject(c)?.context.scaleBy(x: Double(sx), y: Double(sy))
 }
 
-@c @implementation public func CGContextTranslateCTM(_ c: SilicaCGContextRef?, _ tx: Double, _ ty: Double) {
-    contextObject(c)?.context.translateBy(x: tx, y: ty)
+@c @implementation public func CGContextTranslateCTM(_ c: SilicaCGContextRef?, _ tx: NativeCGFloat, _ ty: NativeCGFloat) {
+    contextObject(c)?.context.translateBy(x: Double(tx), y: Double(ty))
 }
 
-@c @implementation public func CGContextRotateCTM(_ c: SilicaCGContextRef?, _ angle: Double) {
-    contextObject(c)?.context.rotate(by: angle)
+@c @implementation public func CGContextRotateCTM(_ c: SilicaCGContextRef?, _ angle: NativeCGFloat) {
+    contextObject(c)?.context.rotate(by: Double(angle))
 }
 
 @c @implementation public func CGContextConcatCTM(_ c: SilicaCGContextRef?, _ transform: CGAffineTransform) {
@@ -325,8 +325,8 @@ internal func contextObject(_ reference: SilicaCGContextRef?) -> ContextObject? 
 
 // MARK: Attributes
 
-@c @implementation public func CGContextSetLineWidth(_ c: SilicaCGContextRef?, _ width: Double) {
-    contextObject(c)?.context.lineWidth = width
+@c @implementation public func CGContextSetLineWidth(_ c: SilicaCGContextRef?, _ width: NativeCGFloat) {
+    contextObject(c)?.context.lineWidth = Double(width)
 }
 
 @c @implementation public func CGContextSetLineCap(_ c: SilicaCGContextRef?, _ cap: CGLineCap) {
@@ -337,20 +337,20 @@ internal func contextObject(_ reference: SilicaCGContextRef?) -> ContextObject? 
     contextObject(c)?.context.lineJoin = LineJoin(rawValue: UInt8(clamping: join)) ?? .miter
 }
 
-@c @implementation public func CGContextSetMiterLimit(_ c: SilicaCGContextRef?, _ limit: Double) {
-    contextObject(c)?.context.miterLimit = limit
+@c @implementation public func CGContextSetMiterLimit(_ c: SilicaCGContextRef?, _ limit: NativeCGFloat) {
+    contextObject(c)?.context.miterLimit = Double(limit)
 }
 
-@c @implementation public func CGContextSetLineDash(_ c: SilicaCGContextRef?, _ phase: Double, _ lengths: UnsafePointer<Double>?, _ count: Int) {
-    let dash = lengths.map { lengths in (0 ..< max(count, 0)).map { lengths[$0] } } ?? []
-    contextObject(c)?.context.setLineDash(phase: phase, lengths: dash)
+@c @implementation public func CGContextSetLineDash(_ c: SilicaCGContextRef?, _ phase: NativeCGFloat, _ lengths: UnsafePointer<NativeCGFloat>?, _ count: Int) {
+    let dash = lengths.map { lengths in (0 ..< max(count, 0)).map { Double(lengths[$0]) } } ?? []
+    contextObject(c)?.context.setLineDash(phase: Double(phase), lengths: dash)
 }
 
 /// Silica flattens curves to fit the device itself.
-@c @implementation public func CGContextSetFlatness(_ c: SilicaCGContextRef?, _ flatness: Double) { }
+@c @implementation public func CGContextSetFlatness(_ c: SilicaCGContextRef?, _ flatness: NativeCGFloat) { }
 
-@c @implementation public func CGContextSetAlpha(_ c: SilicaCGContextRef?, _ alpha: Double) {
-    contextObject(c)?.context.alpha = min(max(alpha, 0), 1)
+@c @implementation public func CGContextSetAlpha(_ c: SilicaCGContextRef?, _ alpha: NativeCGFloat) {
+    contextObject(c)?.context.alpha = Double(min(max(alpha, 0), 1))
 }
 
 @c @implementation public func CGContextSetBlendMode(_ c: SilicaCGContextRef?, _ mode: CGBlendMode) {
@@ -395,8 +395,8 @@ internal func contextObject(_ reference: SilicaCGContextRef?) -> ContextObject? 
     contextObject(c)?.context.beginPath()
 }
 
-@c @implementation public func CGContextMoveToPoint(_ c: SilicaCGContextRef?, _ x: Double, _ y: Double) {
-    contextObject(c)?.context.move(to: Silica.Point(x: x, y: y))
+@c @implementation public func CGContextMoveToPoint(_ c: SilicaCGContextRef?, _ x: NativeCGFloat, _ y: NativeCGFloat) {
+    contextObject(c)?.context.move(to: Silica.Point(x: Double(x), y: Double(y)))
 }
 
 /// Without a current point, a line or curve is ignored, as in CoreGraphics.
@@ -405,19 +405,19 @@ private func withCurrentPoint(_ c: SilicaCGContextRef?, _ body: (GraphicsContext
     body(target.context)
 }
 
-@c @implementation public func CGContextAddLineToPoint(_ c: SilicaCGContextRef?, _ x: Double, _ y: Double) {
-    withCurrentPoint(c) { $0.addLine(to: Silica.Point(x: x, y: y)) }
+@c @implementation public func CGContextAddLineToPoint(_ c: SilicaCGContextRef?, _ x: NativeCGFloat, _ y: NativeCGFloat) {
+    withCurrentPoint(c) { $0.addLine(to: Silica.Point(x: Double(x), y: Double(y))) }
 }
 
-@c @implementation public func CGContextAddCurveToPoint(_ c: SilicaCGContextRef?, _ cp1x: Double, _ cp1y: Double,
-                                                        _ cp2x: Double, _ cp2y: Double, _ x: Double, _ y: Double) {
+@c @implementation public func CGContextAddCurveToPoint(_ c: SilicaCGContextRef?, _ cp1x: NativeCGFloat, _ cp1y: NativeCGFloat,
+                                                        _ cp2x: NativeCGFloat, _ cp2y: NativeCGFloat, _ x: NativeCGFloat, _ y: NativeCGFloat) {
     withCurrentPoint(c) {
-        $0.addCurve(to: Silica.Point(x: x, y: y), control1: Silica.Point(x: cp1x, y: cp1y), control2: Silica.Point(x: cp2x, y: cp2y))
+        $0.addCurve(to: Silica.Point(x: Double(x), y: Double(y)), control1: Silica.Point(x: Double(cp1x), y: Double(cp1y)), control2: Silica.Point(x: Double(cp2x), y: Double(cp2y)))
     }
 }
 
-@c @implementation public func CGContextAddQuadCurveToPoint(_ c: SilicaCGContextRef?, _ cpx: Double, _ cpy: Double, _ x: Double, _ y: Double) {
-    withCurrentPoint(c) { $0.addQuadCurve(to: Silica.Point(x: x, y: y), control: Silica.Point(x: cpx, y: cpy)) }
+@c @implementation public func CGContextAddQuadCurveToPoint(_ c: SilicaCGContextRef?, _ cpx: NativeCGFloat, _ cpy: NativeCGFloat, _ x: NativeCGFloat, _ y: NativeCGFloat) {
+    withCurrentPoint(c) { $0.addQuadCurve(to: Silica.Point(x: Double(x), y: Double(y)), control: Silica.Point(x: Double(cpx), y: Double(cpy))) }
 }
 
 @c @implementation public func CGContextClosePath(_ c: SilicaCGContextRef?) {
@@ -442,16 +442,16 @@ private func withCurrentPoint(_ c: SilicaCGContextRef?, _ body: (GraphicsContext
     contextObject(c)?.context.addEllipse(in: rect.silica)
 }
 
-@c @implementation public func CGContextAddArc(_ c: SilicaCGContextRef?, _ x: Double, _ y: Double, _ radius: Double,
-                                               _ startAngle: Double, _ endAngle: Double, _ clockwise: Int32) {
-    contextObject(c)?.context.addArc(center: Silica.Point(x: x, y: y), radius: radius, startAngle: startAngle,
-                               endAngle: endAngle, clockwise: clockwise != 0)
+@c @implementation public func CGContextAddArc(_ c: SilicaCGContextRef?, _ x: NativeCGFloat, _ y: NativeCGFloat, _ radius: NativeCGFloat,
+                                               _ startAngle: NativeCGFloat, _ endAngle: NativeCGFloat, _ clockwise: Int32) {
+    contextObject(c)?.context.addArc(center: Silica.Point(x: Double(x), y: Double(y)), radius: Double(radius), startAngle: Double(startAngle),
+                               endAngle: Double(endAngle), clockwise: clockwise != 0)
 }
 
-@c @implementation public func CGContextAddArcToPoint(_ c: SilicaCGContextRef?, _ x1: Double, _ y1: Double,
-                                                      _ x2: Double, _ y2: Double, _ radius: Double) {
+@c @implementation public func CGContextAddArcToPoint(_ c: SilicaCGContextRef?, _ x1: NativeCGFloat, _ y1: NativeCGFloat,
+                                                      _ x2: NativeCGFloat, _ y2: NativeCGFloat, _ radius: NativeCGFloat) {
     withCurrentPoint(c) {
-        $0.addArc(tangent1End: Silica.Point(x: x1, y: y1), tangent2End: Silica.Point(x: x2, y: y2), radius: radius)
+        $0.addArc(tangent1End: Silica.Point(x: Double(x1), y: Double(y1)), tangent2End: Silica.Point(x: Double(x2), y: Double(y2)), radius: Double(radius))
     }
 }
 
@@ -526,8 +526,8 @@ private func withCurrentPoint(_ c: SilicaCGContextRef?, _ body: (GraphicsContext
     contextObject(c)?.context.stroke(rect.silica)
 }
 
-@c @implementation public func CGContextStrokeRectWithWidth(_ c: SilicaCGContextRef?, _ rect: CGRect, _ width: Double) {
-    contextObject(c)?.context.stroke(rect.silica, width: width)
+@c @implementation public func CGContextStrokeRectWithWidth(_ c: SilicaCGContextRef?, _ rect: CGRect, _ width: NativeCGFloat) {
+    contextObject(c)?.context.stroke(rect.silica, width: Double(width))
 }
 
 @c @implementation public func CGContextClearRect(_ c: SilicaCGContextRef?, _ rect: CGRect) {
@@ -604,7 +604,7 @@ extension ContextObject {
     guard let target = contextObject(c), let color = object(color, as: ColorObject.self) else { return }
     target.state.fillSpace = color.colorSpace
     if let pattern = color.pattern.flatMap({ object($0.reference, as: PatternObject.self) }) {
-        target.setPattern(pattern, space: color.colorSpace, components: Array(color.components), stroke: false)
+        target.setPattern(pattern, space: color.colorSpace, components: color.components.map { Double($0) }, stroke: false)
     } else {
         target.context.fillColor = color.silica
     }
@@ -614,7 +614,7 @@ extension ContextObject {
     guard let target = contextObject(c), let color = object(color, as: ColorObject.self) else { return }
     target.state.strokeSpace = color.colorSpace
     if let pattern = color.pattern.flatMap({ object($0.reference, as: PatternObject.self) }) {
-        target.setPattern(pattern, space: color.colorSpace, components: Array(color.components), stroke: true)
+        target.setPattern(pattern, space: color.colorSpace, components: color.components.map { Double($0) }, stroke: true)
     } else {
         target.context.strokeColor = color.silica
     }
@@ -635,61 +635,61 @@ extension ContextObject {
 
 /// A color of components in a space, or nil in a pattern space, whose colors
 /// are set as patterns.
-private func color(_ components: UnsafePointer<Double>, in space: ColorSpaceObject) -> Silica.Color? {
+private func color(_ components: UnsafePointer<NativeCGFloat>, in space: ColorSpaceObject) -> Silica.Color? {
     guard space.model != .pattern else { return nil }
-    let values = (0 ..< space.numberOfComponents + 1).map { components[$0] }
+    let values = (0 ..< space.numberOfComponents + 1).map { Double(components[$0]) }
     return space.color(Array(values.dropLast()), alpha: values.last!)
 }
 
-@c @implementation public func CGContextSetFillColor(_ c: SilicaCGContextRef?, _ components: UnsafePointer<Double>?) {
+@c @implementation public func CGContextSetFillColor(_ c: SilicaCGContextRef?, _ components: UnsafePointer<NativeCGFloat>?) {
     guard let target = contextObject(c), let components, let color = color(components, in: target.state.fillSpace) else { return }
     target.context.fillColor = color
 }
 
-@c @implementation public func CGContextSetStrokeColor(_ c: SilicaCGContextRef?, _ components: UnsafePointer<Double>?) {
+@c @implementation public func CGContextSetStrokeColor(_ c: SilicaCGContextRef?, _ components: UnsafePointer<NativeCGFloat>?) {
     guard let target = contextObject(c), let components, let color = color(components, in: target.state.strokeSpace) else { return }
     target.context.strokeColor = color
 }
 
-@c @implementation public func CGContextSetGrayFillColor(_ c: SilicaCGContextRef?, _ gray: Double, _ alpha: Double) {
+@c @implementation public func CGContextSetGrayFillColor(_ c: SilicaCGContextRef?, _ gray: NativeCGFloat, _ alpha: NativeCGFloat) {
     guard let target = contextObject(c) else { return }
     target.state.fillSpace = ColorSpaceObject.gray
-    target.context.fillColor = Silica.Color(white: gray, alpha: alpha)
+    target.context.fillColor = Silica.Color(white: Double(gray), alpha: Double(alpha))
 }
 
-@c @implementation public func CGContextSetGrayStrokeColor(_ c: SilicaCGContextRef?, _ gray: Double, _ alpha: Double) {
+@c @implementation public func CGContextSetGrayStrokeColor(_ c: SilicaCGContextRef?, _ gray: NativeCGFloat, _ alpha: NativeCGFloat) {
     guard let target = contextObject(c) else { return }
     target.state.strokeSpace = ColorSpaceObject.gray
-    target.context.strokeColor = Silica.Color(white: gray, alpha: alpha)
+    target.context.strokeColor = Silica.Color(white: Double(gray), alpha: Double(alpha))
 }
 
-@c @implementation public func CGContextSetRGBFillColor(_ c: SilicaCGContextRef?, _ red: Double, _ green: Double, _ blue: Double, _ alpha: Double) {
+@c @implementation public func CGContextSetRGBFillColor(_ c: SilicaCGContextRef?, _ red: NativeCGFloat, _ green: NativeCGFloat, _ blue: NativeCGFloat, _ alpha: NativeCGFloat) {
     guard let target = contextObject(c) else { return }
     target.state.fillSpace = ColorSpaceObject.rgb
-    target.context.fillColor = Silica.Color(red: red, green: green, blue: blue, alpha: alpha)
+    target.context.fillColor = Silica.Color(red: Double(red), green: Double(green), blue: Double(blue), alpha: Double(alpha))
 }
 
-@c @implementation public func CGContextSetRGBStrokeColor(_ c: SilicaCGContextRef?, _ red: Double, _ green: Double, _ blue: Double, _ alpha: Double) {
+@c @implementation public func CGContextSetRGBStrokeColor(_ c: SilicaCGContextRef?, _ red: NativeCGFloat, _ green: NativeCGFloat, _ blue: NativeCGFloat, _ alpha: NativeCGFloat) {
     guard let target = contextObject(c) else { return }
     target.state.strokeSpace = ColorSpaceObject.rgb
-    target.context.strokeColor = Silica.Color(red: red, green: green, blue: blue, alpha: alpha)
+    target.context.strokeColor = Silica.Color(red: Double(red), green: Double(green), blue: Double(blue), alpha: Double(alpha))
 }
 
 // MARK: Shadows
 
 /// A shadow in black at a third's opacity, as CoreGraphics' default.
-@c @implementation public func CGContextSetShadow(_ c: SilicaCGContextRef?, _ offset: CGSize, _ blur: Double) {
-    contextObject(c)?.context.setShadow(offset: offset.silica, blur: blur)
+@c @implementation public func CGContextSetShadow(_ c: SilicaCGContextRef?, _ offset: CGSize, _ blur: NativeCGFloat) {
+    contextObject(c)?.context.setShadow(offset: offset.silica, blur: Double(blur))
 }
 
 /// No shadow with a NULL color.
-@c @implementation public func CGContextSetShadowWithColor(_ c: SilicaCGContextRef?, _ offset: CGSize, _ blur: Double, _ color: SilicaCGColorRef?) {
+@c @implementation public func CGContextSetShadowWithColor(_ c: SilicaCGContextRef?, _ offset: CGSize, _ blur: NativeCGFloat, _ color: SilicaCGColorRef?) {
     guard let target = contextObject(c) else { return }
     guard let color = object(color, as: ColorObject.self) else {
         target.context.shadow = nil
         return
     }
-    target.context.setShadow(offset: offset.silica, blur: blur, color: color.silica)
+    target.context.setShadow(offset: offset.silica, blur: Double(blur), color: color.silica)
 }
 
 // MARK: Gradients
@@ -708,11 +708,11 @@ private func gradientOptions(_ options: CGGradientDrawingOptions) -> GradientOpt
 }
 
 @c @implementation public func CGContextDrawRadialGradient(_ c: SilicaCGContextRef?, _ gradient: SilicaCGGradientRef?,
-                                                           _ startCenter: CGPoint, _ startRadius: Double,
-                                                           _ endCenter: CGPoint, _ endRadius: Double, _ options: CGGradientDrawingOptions) {
+                                                           _ startCenter: CGPoint, _ startRadius: NativeCGFloat,
+                                                           _ endCenter: CGPoint, _ endRadius: NativeCGFloat, _ options: CGGradientDrawingOptions) {
     guard let target = contextObject(c), let gradient = object(gradient, as: GradientObject.self) else { return }
-    target.context.drawRadialGradient(gradient.gradient, startCenter: startCenter.silica, startRadius: startRadius,
-                                      endCenter: endCenter.silica, endRadius: endRadius, options: gradientOptions(options))
+    target.context.drawRadialGradient(gradient.gradient, startCenter: startCenter.silica, startRadius: Double(startRadius),
+                                      endCenter: endCenter.silica, endRadius: Double(endRadius), options: gradientOptions(options))
 }
 
 // MARK: Transparency Layers
@@ -751,14 +751,14 @@ private func gradientOptions(_ options: CGGradientDrawingOptions) -> GradientOpt
     target.context.font = Silica.Font(face: font.face, size: target.state.fontSize)
 }
 
-@c @implementation public func CGContextSetFontSize(_ c: SilicaCGContextRef?, _ size: Double) {
+@c @implementation public func CGContextSetFontSize(_ c: SilicaCGContextRef?, _ size: NativeCGFloat) {
     guard let target = contextObject(c) else { return }
-    target.state.fontSize = size
-    target.context.font = target.context.font?.withSize(size)
+    target.state.fontSize = Double(size)
+    target.context.font = target.context.font?.withSize(Double(size))
 }
 
-@c @implementation public func CGContextSetCharacterSpacing(_ c: SilicaCGContextRef?, _ spacing: Double) {
-    contextObject(c)?.context.characterSpacing = spacing
+@c @implementation public func CGContextSetCharacterSpacing(_ c: SilicaCGContextRef?, _ spacing: NativeCGFloat) {
+    contextObject(c)?.context.characterSpacing = Double(spacing)
 }
 
 @c @implementation public func CGContextSetTextDrawingMode(_ c: SilicaCGContextRef?, _ mode: CGTextDrawingMode) {
@@ -774,8 +774,8 @@ private func gradientOptions(_ options: CGGradientDrawingOptions) -> GradientOpt
     CGAffineTransform(contextObject(c)?.context.textMatrix ?? .identity)
 }
 
-@c @implementation public func CGContextSetTextPosition(_ c: SilicaCGContextRef?, _ x: Double, _ y: Double) {
-    contextObject(c)?.context.textPosition = Silica.Point(x: x, y: y)
+@c @implementation public func CGContextSetTextPosition(_ c: SilicaCGContextRef?, _ x: NativeCGFloat, _ y: NativeCGFloat) {
+    contextObject(c)?.context.textPosition = Silica.Point(x: Double(x), y: Double(y))
 }
 
 @c @implementation public func CGContextGetTextPosition(_ c: SilicaCGContextRef?) -> CGPoint {
@@ -791,10 +791,10 @@ private func glyphs(_ glyphs: UnsafePointer<CGGlyph>?, _ count: Int) -> [Glyph] 
     contextObject(c)?.context.showGlyphs(glyphs(g, count))
 }
 
-@c @implementation public func CGContextShowGlyphsAtPoint(_ c: SilicaCGContextRef?, _ x: Double, _ y: Double,
+@c @implementation public func CGContextShowGlyphsAtPoint(_ c: SilicaCGContextRef?, _ x: NativeCGFloat, _ y: NativeCGFloat,
                                                           _ g: UnsafePointer<CGGlyph>?, _ count: Int) {
     guard let target = contextObject(c) else { return }
-    target.context.textPosition = Silica.Point(x: x, y: y)
+    target.context.textPosition = Silica.Point(x: Double(x), y: Double(y))
     target.context.showGlyphs(glyphs(g, count))
 }
 
@@ -812,8 +812,8 @@ private func glyphs(_ glyphs: UnsafePointer<CGGlyph>?, _ count: Int) -> [Glyph] 
     var offset = Silica.Point()
     for index in 0 ..< count {
         positions.append(offset)
-        offset.x += advances[index].width
-        offset.y += advances[index].height
+        offset.x += Double(advances[index].width)
+        offset.y += Double(advances[index].height)
     }
     let context = target.context
     let matrix = context.textMatrix
@@ -821,12 +821,12 @@ private func glyphs(_ glyphs: UnsafePointer<CGGlyph>?, _ count: Int) -> [Glyph] 
     context.textPosition = offset.applying(matrix)
 }
 
-@c @implementation public func CGContextSelectFont(_ c: SilicaCGContextRef?, _ name: UnsafePointer<CChar>?, _ size: Double,
+@c @implementation public func CGContextSelectFont(_ c: SilicaCGContextRef?, _ name: UnsafePointer<CChar>?, _ size: NativeCGFloat,
                                                    _ textEncoding: CGTextEncoding) {
     guard let target = contextObject(c), let name else { return }
     registerCairoBackend()
-    guard let font = Silica.Font(name: String(cString: name), size: size) else { return }
-    target.state.fontSize = size
+    guard let font = Silica.Font(name: String(cString: name), size: Double(size)) else { return }
+    target.state.fontSize = Double(size)
     target.context.font = font
 }
 
@@ -837,10 +837,10 @@ private func glyphs(_ glyphs: UnsafePointer<CGGlyph>?, _ count: Int) -> [Glyph] 
     target.context.showGlyphs(bytes.map { font.glyph(for: macRoman($0)) })
 }
 
-@c @implementation public func CGContextShowTextAtPoint(_ c: SilicaCGContextRef?, _ x: Double, _ y: Double,
+@c @implementation public func CGContextShowTextAtPoint(_ c: SilicaCGContextRef?, _ x: NativeCGFloat, _ y: NativeCGFloat,
                                                         _ string: UnsafePointer<CChar>?, _ length: Int) {
     guard let target = contextObject(c) else { return }
-    target.context.textPosition = Silica.Point(x: x, y: y)
+    target.context.textPosition = Silica.Point(x: Double(x), y: Double(y))
     CGContextShowText(c, string, length)
 }
 
