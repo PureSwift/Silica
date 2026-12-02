@@ -150,15 +150,15 @@ internal final class ColorSpaceObject {
 
 // MARK: Calibrated, ICC and Indexed Spaces
 
-@c @implementation public func CGColorSpaceCreateCalibratedGray(_ whitePoint: UnsafePointer<Double>?, _ blackPoint: UnsafePointer<Double>?,
-                                                                _ gamma: Double) -> SilicaCGColorSpaceRef? {
+@c @implementation public func CGColorSpaceCreateCalibratedGray(_ whitePoint: UnsafePointer<NativeCGFloat>?, _ blackPoint: UnsafePointer<NativeCGFloat>?,
+                                                                _ gamma: NativeCGFloat) -> SilicaCGColorSpaceRef? {
     guard whitePoint != nil else { return nil }
     return makeReference(ColorSpaceObject(model: .gray))
 }
 
-@c @implementation public func CGColorSpaceCreateCalibratedRGB(_ whitePoint: UnsafePointer<Double>?, _ blackPoint: UnsafePointer<Double>?,
-                                                               _ gamma: UnsafePointer<Double>?,
-                                                               _ matrix: UnsafePointer<Double>?) -> SilicaCGColorSpaceRef? {
+@c @implementation public func CGColorSpaceCreateCalibratedRGB(_ whitePoint: UnsafePointer<NativeCGFloat>?, _ blackPoint: UnsafePointer<NativeCGFloat>?,
+                                                               _ gamma: UnsafePointer<NativeCGFloat>?,
+                                                               _ matrix: UnsafePointer<NativeCGFloat>?) -> SilicaCGColorSpaceRef? {
     guard whitePoint != nil else { return nil }
     return makeReference(ColorSpaceObject(model: .rgb))
 }
@@ -185,7 +185,7 @@ private func model(profile: [UInt8]) -> ColorSpaceObject.Model? {
     }
 }
 
-@c @implementation public func CGColorSpaceCreateICCBased(_ nComponents: Int, _ range: UnsafePointer<Double>?,
+@c @implementation public func CGColorSpaceCreateICCBased(_ nComponents: Int, _ range: UnsafePointer<NativeCGFloat>?,
                                                           _ profile: SilicaCGDataProviderRef?,
                                                           _ alternate: SilicaCGColorSpaceRef?) -> SilicaCGColorSpaceRef? {
     let bytes = object(profile, as: DataProviderObject.self)?.bytes
@@ -380,8 +380,9 @@ internal final class ColorObject {
 
     let colorSpace: ColorSpaceObject
 
-    /// The components and alpha, where `CGColorGetComponents` points.
-    let components: UnsafeMutableBufferPointer<Double>
+    /// The components and alpha, as the header's CGFloat, where
+    /// `CGColorGetComponents` points.
+    let components: UnsafeMutableBufferPointer<NativeCGFloat>
 
     /// A pattern color's pattern.
     let pattern: Retained?
@@ -390,7 +391,7 @@ internal final class ColorObject {
         self.space = Retained(reference)
         self.colorSpace = object(reference, as: ColorSpaceObject.self)!
         self.components = UnsafeMutableBufferPointer.allocate(capacity: components.count)
-        _ = self.components.initialize(from: components)
+        _ = self.components.initialize(from: components.map { NativeCGFloat($0) })
         self.pattern = pattern.map(Retained.init)
     }
 
@@ -398,11 +399,11 @@ internal final class ColorObject {
         components.deallocate()
     }
 
-    var alpha: Double { components.last ?? 1 }
+    var alpha: Double { Double(components.last ?? 1) }
 
     /// The color in sRGB.
     var silica: Silica.Color {
-        colorSpace.color(Array(components.dropLast()), alpha: alpha)
+        colorSpace.color(components.dropLast().map { Double($0) }, alpha: alpha)
     }
 }
 
@@ -415,33 +416,33 @@ internal func makeColorReference(space: SilicaCGColorSpaceRef, components: [Doub
     CoreGraphicsObjects.typeID(of: .color)
 }
 
-@c @implementation public func CGColorCreate(_ space: SilicaCGColorSpaceRef?, _ components: UnsafePointer<Double>?) -> SilicaCGColorRef? {
+@c @implementation public func CGColorCreate(_ space: SilicaCGColorSpaceRef?, _ components: UnsafePointer<NativeCGFloat>?) -> SilicaCGColorRef? {
     guard let space, let colorSpace = object(space, as: ColorSpaceObject.self), let components else { return nil }
     let count = colorSpace.numberOfComponents + 1
-    return makeColorReference(space: space, components: (0 ..< count).map { components[$0] })
+    return makeColorReference(space: space, components: (0 ..< count).map { Double(components[$0]) })
 }
 
-@c @implementation public func CGColorCreateGenericGray(_ gray: Double, _ alpha: Double) -> SilicaCGColorRef {
-    makeColorReference(space: ColorSpaceObject.deviceGray, components: [gray, alpha])
+@c @implementation public func CGColorCreateGenericGray(_ gray: NativeCGFloat, _ alpha: NativeCGFloat) -> SilicaCGColorRef {
+    makeColorReference(space: ColorSpaceObject.deviceGray, components: [Double(gray), Double(alpha)])
 }
 
-@c @implementation public func CGColorCreateGenericRGB(_ red: Double, _ green: Double, _ blue: Double, _ alpha: Double) -> SilicaCGColorRef {
-    makeColorReference(space: ColorSpaceObject.deviceRGB, components: [red, green, blue, alpha])
+@c @implementation public func CGColorCreateGenericRGB(_ red: NativeCGFloat, _ green: NativeCGFloat, _ blue: NativeCGFloat, _ alpha: NativeCGFloat) -> SilicaCGColorRef {
+    makeColorReference(space: ColorSpaceObject.deviceRGB, components: [Double(red), Double(green), Double(blue), Double(alpha)])
 }
 
-@c @implementation public func CGColorCreateSRGB(_ red: Double, _ green: Double, _ blue: Double, _ alpha: Double) -> SilicaCGColorRef {
-    makeColorReference(space: ColorSpaceObject.deviceRGB, components: [red, green, blue, alpha])
+@c @implementation public func CGColorCreateSRGB(_ red: NativeCGFloat, _ green: NativeCGFloat, _ blue: NativeCGFloat, _ alpha: NativeCGFloat) -> SilicaCGColorRef {
+    makeColorReference(space: ColorSpaceObject.deviceRGB, components: [Double(red), Double(green), Double(blue), Double(alpha)])
 }
 
 @c @implementation public func CGColorCreateCopy(_ color: SilicaCGColorRef?) -> SilicaCGColorRef? {
     guard let color = object(color, as: ColorObject.self) else { return nil }
-    return makeReference(ColorObject(space: color.space.reference, components: Array(color.components),
+    return makeReference(ColorObject(space: color.space.reference, components: color.components.map { Double($0) },
                                      pattern: color.pattern?.reference))
 }
 
-@c @implementation public func CGColorCreateCopyWithAlpha(_ color: SilicaCGColorRef?, _ alpha: Double) -> SilicaCGColorRef? {
+@c @implementation public func CGColorCreateCopyWithAlpha(_ color: SilicaCGColorRef?, _ alpha: NativeCGFloat) -> SilicaCGColorRef? {
     guard let color = object(color, as: ColorObject.self) else { return nil }
-    return makeReference(ColorObject(space: color.space.reference, components: Array(color.components.dropLast()) + [alpha],
+    return makeReference(ColorObject(space: color.space.reference, components: color.components.dropLast().map { Double($0) } + [Double(alpha)],
                                      pattern: color.pattern?.reference))
 }
 
@@ -512,13 +513,13 @@ nonisolated(unsafe) private var constantColors: [String: SilicaCGColorRef] = [:]
     object(color, as: ColorObject.self)?.components.count ?? 0
 }
 
-@c @implementation public func CGColorGetComponents(_ color: SilicaCGColorRef?) -> UnsafePointer<Double>? {
+@c @implementation public func CGColorGetComponents(_ color: SilicaCGColorRef?) -> UnsafePointer<NativeCGFloat>? {
     guard let color = object(color, as: ColorObject.self) else { return nil }
     return UnsafePointer(color.components.baseAddress)
 }
 
-@c @implementation public func CGColorGetAlpha(_ color: SilicaCGColorRef?) -> Double {
-    object(color, as: ColorObject.self)?.alpha ?? 0
+@c @implementation public func CGColorGetAlpha(_ color: SilicaCGColorRef?) -> NativeCGFloat {
+    NativeCGFloat(object(color, as: ColorObject.self)?.alpha ?? 0)
 }
 
 @c @implementation public func CGColorGetColorSpace(_ color: SilicaCGColorRef?) -> SilicaCGColorSpaceRef? {
@@ -526,11 +527,11 @@ nonisolated(unsafe) private var constantColors: [String: SilicaCGColorRef] = [:]
 }
 
 @c @implementation public func CGColorCreateWithPattern(_ space: SilicaCGColorSpaceRef?, _ pattern: SilicaCGPatternRef?,
-                                                        _ components: UnsafePointer<Double>?) -> SilicaCGColorRef? {
+                                                        _ components: UnsafePointer<NativeCGFloat>?) -> SilicaCGColorRef? {
     guard let space, let colorSpace = object(space, as: ColorSpaceObject.self), colorSpace.model == .pattern,
           let pattern, object(pattern, as: PatternObject.self) != nil, let components else { return nil }
     let count = colorSpace.numberOfComponents + 1
-    return makeReference(ColorObject(space: space, components: (0 ..< count).map { components[$0] }, pattern: pattern))
+    return makeReference(ColorObject(space: space, components: (0 ..< count).map { Double(components[$0]) }, pattern: pattern))
 }
 
 @c @implementation public func CGColorGetPattern(_ color: SilicaCGColorRef?) -> SilicaCGPatternRef? {
@@ -553,13 +554,13 @@ internal final class GradientObject {
     CoreGraphicsObjects.typeID(of: .gradient)
 }
 
-@c @implementation public func CGGradientCreateWithColorComponents(_ space: SilicaCGColorSpaceRef?, _ components: UnsafePointer<Double>?,
-                                                                   _ locations: UnsafePointer<Double>?, _ count: Int) -> SilicaCGGradientRef? {
+@c @implementation public func CGGradientCreateWithColorComponents(_ space: SilicaCGColorSpaceRef?, _ components: UnsafePointer<NativeCGFloat>?,
+                                                                   _ locations: UnsafePointer<NativeCGFloat>?, _ count: Int) -> SilicaCGGradientRef? {
     guard let colorSpace = object(space, as: ColorSpaceObject.self), let components, count > 0 else { return nil }
     let stride = colorSpace.numberOfComponents + 1
     let stops = (0 ..< count).map { index -> Silica.Gradient.Stop in
-        let values = (0 ..< stride).map { components[index * stride + $0] }
-        let location = locations?[index] ?? (count > 1 ? Double(index) / Double(count - 1) : 0)
+        let values = (0 ..< stride).map { Double(components[index * stride + $0]) }
+        let location = locations.map { Double($0[index]) } ?? (count > 1 ? Double(index) / Double(count - 1) : 0)
         return Silica.Gradient.Stop(color: colorSpace.color(Array(values.dropLast()), alpha: values.last!), location: location)
     }
     return makeReference(GradientObject(gradient: Silica.Gradient(stops: stops)))
@@ -567,13 +568,13 @@ internal final class GradientObject {
 
 /// Colors from a CFArray of CGColorRefs, where Core Foundation is bridged.
 @c @implementation public func CGGradientCreateWithColors(_ space: SilicaCGColorSpaceRef?, _ colors: SilicaCFArrayRef?,
-                                                         _ locations: UnsafePointer<Double>?) -> SilicaCGGradientRef? {
+                                                         _ locations: UnsafePointer<NativeCGFloat>?) -> SilicaCGGradientRef? {
     guard let colors, let bridge = CoreGraphicsObjects.coreFoundation, let values = bridge.array(UnsafeRawPointer(colors)) else { return nil }
     let objects = values.compactMap { object(OpaquePointer($0), as: ColorObject.self) }
     guard objects.isEmpty == false, objects.count == values.count else { return nil }
     let count = objects.count
     let stops = objects.enumerated().map { index, color in
-        Silica.Gradient.Stop(color: color.silica, location: locations?[index] ?? (count > 1 ? Double(index) / Double(count - 1) : 0))
+        Silica.Gradient.Stop(color: color.silica, location: locations.map { Double($0[index]) } ?? (count > 1 ? Double(index) / Double(count - 1) : 0))
     }
     return makeReference(GradientObject(gradient: Silica.Gradient(stops: stops)))
 }
