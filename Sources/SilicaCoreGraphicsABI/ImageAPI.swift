@@ -221,8 +221,9 @@ internal final class ImageObject {
     /// The mask an image is masked by.
     let mask: ImageObject?
 
-    /// The decode array, where `CGImageGetDecode` points.
-    let decode: UnsafeMutableBufferPointer<Double>?
+    /// The decode array, as the header's CGFloat, where `CGImageGetDecode`
+    /// points.
+    let decode: UnsafeMutableBufferPointer<NativeCGFloat>?
 
     /// Each color component's lowest and highest sample values where the
     /// image is transparent: all of them must be within theirs.
@@ -244,8 +245,8 @@ internal final class ImageObject {
         self.maskBits = maskBits
         self.mask = mask
         self.decode = decode.map { values in
-            let buffer = UnsafeMutableBufferPointer<Double>.allocate(capacity: values.count)
-            _ = buffer.initialize(from: values)
+            let buffer = UnsafeMutableBufferPointer<NativeCGFloat>.allocate(capacity: values.count)
+            _ = buffer.initialize(from: values.map { NativeCGFloat($0) })
             return buffer
         }
     }
@@ -263,7 +264,7 @@ internal final class ImageObject {
         var bytes = [UInt8](repeating: 0, count: width * height)
         if let bits = maskBits {
             let maximum = Double((1 << bits) - 1)
-            let low = decode?[0] ?? 0, high = decode?[1] ?? 1
+            let low = decode.map { Double($0[0]) } ?? 0, high = decode.map { Double($0[1]) } ?? 1
             for y in 0 ..< height {
                 for x in 0 ..< width {
                     let bit = x * bits
@@ -388,7 +389,7 @@ internal final class ImageObject {
 
 @c @implementation public func CGImageCreate(_ width: Int, _ height: Int, _ bitsPerComponent: Int, _ bitsPerPixel: Int,
                                              _ bytesPerRow: Int, _ space: SilicaCGColorSpaceRef?, _ bitmapInfo: CGBitmapInfo,
-                                             _ provider: SilicaCGDataProviderRef?, _ decode: UnsafePointer<Double>?,
+                                             _ provider: SilicaCGDataProviderRef?, _ decode: UnsafePointer<NativeCGFloat>?,
                                              _ shouldInterpolate: Bool, _ intent: CGColorRenderingIntent) -> SilicaCGImageRef? {
     guard width > 0, height > 0, let provider = object(provider, as: DataProviderObject.self) else { return nil }
     let alphaOnly = bitmapInfo & 0x1F == 7
@@ -399,7 +400,7 @@ internal final class ImageObject {
           bytesPerRow >= width * format.bytesPerPixel else { return nil }
     // two values a color component
     let components = alphaOnly ? 1 : object(space, as: ColorSpaceObject.self)?.numberOfComponents ?? 0
-    let decodeValues = decode.map { decode in (0 ..< components * 2).map { decode[$0] } }
+    let decodeValues = decode.map { decode in (0 ..< components * 2).map { Double(decode[$0]) } }
     // the last row needs only its pixels
     let needed = bytesPerRow * (height - 1) + width * format.bytesPerPixel
     guard provider.count >= needed else { return nil }
@@ -413,7 +414,7 @@ internal final class ImageObject {
 
 @c @implementation public func CGImageMaskCreate(_ width: Int, _ height: Int, _ bitsPerComponent: Int, _ bitsPerPixel: Int,
                                                  _ bytesPerRow: Int, _ provider: SilicaCGDataProviderRef?,
-                                                 _ decode: UnsafePointer<Double>?, _ shouldInterpolate: Bool) -> SilicaCGImageRef? {
+                                                 _ decode: UnsafePointer<NativeCGFloat>?, _ shouldInterpolate: Bool) -> SilicaCGImageRef? {
     guard width > 0, height > 0, [1, 2, 4, 8].contains(bitsPerComponent), bitsPerPixel == bitsPerComponent,
           bytesPerRow >= (width * bitsPerPixel + 7) / 8,
           let provider = object(provider, as: DataProviderObject.self) else { return nil }
@@ -426,7 +427,7 @@ internal final class ImageObject {
     let format = PixelFormat(bitsPerComponent: 8, bitsPerPixel: 8, model: nil, bitmapInfo: CGBitmapInfo(kCGImageAlphaOnly))!
     return makeReference(ImageObject(width: width, height: height, bitsPerComponent: bitsPerComponent, bytesPerRow: bytesPerRow,
                                      format: format, space: nil, data: data, shouldInterpolate: shouldInterpolate,
-                                     maskBits: bitsPerPixel, decode: decode.map { [$0[0], $0[1]] }))
+                                     maskBits: bitsPerPixel, decode: decode.map { [Double($0[0]), Double($0[1])] }))
 }
 
 /// The image in a space of as many components.
@@ -439,21 +440,21 @@ internal final class ImageObject {
     return makeReference(ImageObject(width: source.width, height: source.height, bitsPerComponent: source.bitsPerComponent,
                                      bytesPerRow: source.bytesPerRow, format: source.format, space: space, data: source.data,
                                      shouldInterpolate: source.shouldInterpolate, renderingIntent: source.renderingIntent,
-                                     mask: source.mask, decode: source.decode.map(Array.init),
+                                     mask: source.mask, decode: source.decode.map { $0.map { Double($0) } },
                                      maskingColors: source.maskingColors))
 }
 
 /// An image without alpha, transparent where its color is in the ranges.
-@c @implementation public func CGImageCreateWithMaskingColors(_ image: SilicaCGImageRef?, _ components: UnsafePointer<Double>?) -> SilicaCGImageRef? {
+@c @implementation public func CGImageCreateWithMaskingColors(_ image: SilicaCGImageRef?, _ components: UnsafePointer<NativeCGFloat>?) -> SilicaCGImageRef? {
     guard let source = object(image, as: ImageObject.self), source.isMask == false, source.mask == nil,
           source.maskingColors == nil, let components,
           source.format.alpha == .none || source.format.alpha == .skip,
           let space = source.space.flatMap({ object($0.reference, as: ColorSpaceObject.self) }) else { return nil }
-    let ranges = (0 ..< space.numberOfComponents * 2).map { components[$0] }
+    let ranges = (0 ..< space.numberOfComponents * 2).map { Double(components[$0]) }
     return makeReference(ImageObject(width: source.width, height: source.height, bitsPerComponent: source.bitsPerComponent,
                                      bytesPerRow: source.bytesPerRow, format: source.format, space: source.space?.reference,
                                      data: source.data, shouldInterpolate: source.shouldInterpolate,
-                                     renderingIntent: source.renderingIntent, decode: source.decode.map(Array.init),
+                                     renderingIntent: source.renderingIntent, decode: source.decode.map { $0.map { Double($0) } },
                                      maskingColors: ranges))
 }
 
@@ -471,7 +472,7 @@ internal final class ImageObject {
                                      bytesPerRow: source.bytesPerRow, format: source.format, space: source.space?.reference,
                                      data: source.data, shouldInterpolate: source.shouldInterpolate,
                                      renderingIntent: source.renderingIntent, mask: mask,
-                                     decode: source.decode.map(Array.init)))
+                                     decode: source.decode.map { $0.map { Double($0) } }))
 }
 
 /// The same image: images don't change, so the copy is the image, retained.
@@ -497,7 +498,7 @@ internal final class ImageObject {
     return makeReference(ImageObject(width: width, height: height, bitsPerComponent: source.bitsPerComponent, bytesPerRow: rowBytes,
                                      format: source.format, space: source.space?.reference, data: data,
                                      shouldInterpolate: source.shouldInterpolate, renderingIntent: source.renderingIntent,
-                                     decode: source.decode.map(Array.init)))
+                                     decode: source.decode.map { $0.map { Double($0) } }))
 }
 
 @c @implementation public func CGImageGetWidth(_ image: SilicaCGImageRef?) -> Int {
@@ -563,7 +564,7 @@ internal final class ImageObject {
     nil
 }
 
-@c @implementation public func CGImageGetDecode(_ image: SilicaCGImageRef?) -> UnsafePointer<Double>? {
+@c @implementation public func CGImageGetDecode(_ image: SilicaCGImageRef?) -> UnsafePointer<NativeCGFloat>? {
     object(image, as: ImageObject.self)?.decode.flatMap { UnsafePointer($0.baseAddress) }
 }
 
@@ -585,7 +586,7 @@ private final class PNGReader {
 
 /// A PNG's image: RGBA, its alpha not premultiplied, or RGB with a skipped
 /// byte where it's opaque, as Cairo decodes it.
-@c @implementation public func CGImageCreateWithPNGDataProvider(_ source: SilicaCGDataProviderRef?, _ decode: UnsafePointer<Double>?,
+@c @implementation public func CGImageCreateWithPNGDataProvider(_ source: SilicaCGDataProviderRef?, _ decode: UnsafePointer<NativeCGFloat>?,
                                                                 _ shouldInterpolate: Bool,
                                                                 _ intent: CGColorRenderingIntent) -> SilicaCGImageRef? {
     guard let provider = object(source, as: DataProviderObject.self) else { return nil }
@@ -634,7 +635,7 @@ private final class PNGReader {
     }
     return makeReference(ImageObject(width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4, format: format,
                                      space: ColorSpaceObject.deviceRGB, data: data, shouldInterpolate: shouldInterpolate,
-                                     renderingIntent: intent, decode: decode.map { decode in (0 ..< 6).map { decode[$0] } }))
+                                     renderingIntent: intent, decode: decode.map { decode in (0 ..< 6).map { Double(decode[$0]) } }))
 }
 
 #endif
