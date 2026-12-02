@@ -25,36 +25,36 @@ private func isInfinite(_ rect: CGRect) -> Bool {
     CGRectEqualToRect(rect, CGRectInfinite)
 }
 
-@c @implementation public func CGRectGetMinX(_ rect: CGRect) -> Double {
-    rect.silica.minX
+@c @implementation public func CGRectGetMinX(_ rect: CGRect) -> NativeCGFloat {
+    NativeCGFloat(rect.silica.minX)
 }
 
-@c @implementation public func CGRectGetMidX(_ rect: CGRect) -> Double {
-    rect.silica.midX
+@c @implementation public func CGRectGetMidX(_ rect: CGRect) -> NativeCGFloat {
+    NativeCGFloat(rect.silica.midX)
 }
 
-@c @implementation public func CGRectGetMaxX(_ rect: CGRect) -> Double {
-    rect.silica.maxX
+@c @implementation public func CGRectGetMaxX(_ rect: CGRect) -> NativeCGFloat {
+    NativeCGFloat(rect.silica.maxX)
 }
 
-@c @implementation public func CGRectGetMinY(_ rect: CGRect) -> Double {
-    rect.silica.minY
+@c @implementation public func CGRectGetMinY(_ rect: CGRect) -> NativeCGFloat {
+    NativeCGFloat(rect.silica.minY)
 }
 
-@c @implementation public func CGRectGetMidY(_ rect: CGRect) -> Double {
-    rect.silica.midY
+@c @implementation public func CGRectGetMidY(_ rect: CGRect) -> NativeCGFloat {
+    NativeCGFloat(rect.silica.midY)
 }
 
-@c @implementation public func CGRectGetMaxY(_ rect: CGRect) -> Double {
-    rect.silica.maxY
+@c @implementation public func CGRectGetMaxY(_ rect: CGRect) -> NativeCGFloat {
+    NativeCGFloat(rect.silica.maxY)
 }
 
-@c @implementation public func CGRectGetWidth(_ rect: CGRect) -> Double {
-    rect.silica.width
+@c @implementation public func CGRectGetWidth(_ rect: CGRect) -> NativeCGFloat {
+    NativeCGFloat(rect.silica.width)
 }
 
-@c @implementation public func CGRectGetHeight(_ rect: CGRect) -> Double {
-    rect.silica.height
+@c @implementation public func CGRectGetHeight(_ rect: CGRect) -> NativeCGFloat {
+    NativeCGFloat(rect.silica.height)
 }
 
 @c @implementation public func CGPointEqualToPoint(_ point1: CGPoint, _ point2: CGPoint) -> Bool {
@@ -88,9 +88,9 @@ private func isInfinite(_ rect: CGRect) -> Bool {
     isInfinite(rect)
 }
 
-@c @implementation public func CGRectInset(_ rect: CGRect, _ dx: Double, _ dy: Double) -> CGRect {
+@c @implementation public func CGRectInset(_ rect: CGRect, _ dx: NativeCGFloat, _ dy: NativeCGFloat) -> CGRect {
     if isNull(rect) || isInfinite(rect) { return rect }
-    let inset = rect.silica.insetBy(dx: dx, dy: dy)
+    let inset = rect.silica.insetBy(dx: Double(dx), dy: Double(dy))
     return inset.isNull ? CGRectNull : CGRect(inset)
 }
 
@@ -115,15 +115,15 @@ private func isInfinite(_ rect: CGRect) -> Bool {
     return intersection.isNull ? CGRectNull : CGRect(intersection)
 }
 
-@c @implementation public func CGRectOffset(_ rect: CGRect, _ dx: Double, _ dy: Double) -> CGRect {
+@c @implementation public func CGRectOffset(_ rect: CGRect, _ dx: NativeCGFloat, _ dy: NativeCGFloat) -> CGRect {
     if isNull(rect) || isInfinite(rect) { return rect }
-    return CGRect(rect.silica.offsetBy(dx: dx, dy: dy))
+    return CGRect(rect.silica.offsetBy(dx: Double(dx), dy: Double(dy)))
 }
 
 /// Cuts `amount` off the rectangle's `edge` into `slice`, and the rest into
 /// `remainder`. The amount is kept between zero and the rectangle's side.
 @c @implementation public func CGRectDivide(_ rect: CGRect, _ slice: UnsafeMutablePointer<CGRect>,
-                                            _ remainder: UnsafeMutablePointer<CGRect>, _ amount: Double, _ edge: CGRectEdge) {
+                                            _ remainder: UnsafeMutablePointer<CGRect>, _ amount: NativeCGFloat, _ edge: CGRectEdge) {
     if isNull(rect) {
         slice.pointee = CGRectNull
         remainder.pointee = CGRectNull
@@ -132,7 +132,7 @@ private func isInfinite(_ rect: CGRect) -> Bool {
     let r = rect.silica.standardized
     let horizontal = edge == CGRectEdge(CGRectMinXEdge) || edge == CGRectEdge(CGRectMaxXEdge)
     let side = horizontal ? r.width : r.height
-    let cut = min(max(amount, 0), side)
+    let cut = min(max(Double(amount), 0), side)
     switch edge {
     case CGRectEdge(CGRectMinXEdge):
         slice.pointee = CGRect(Rect(x: r.minX, y: r.minY, width: cut, height: r.height))
