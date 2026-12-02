@@ -206,22 +206,31 @@ internal final class Retained {
 
 // MARK: - Geometry
 
+/// CGFloat as the C headers declare it: `double` where pointers are 64 bits,
+/// `float` otherwise, as on Darwin. Silica's own geometry is `Double`
+/// throughout, so values are converted where they cross.
+#if _pointerBitWidth(_64)
+public typealias NativeCGFloat = Double
+#else
+public typealias NativeCGFloat = Float
+#endif
+
 extension CGPoint {
 
     init(_ point: Silica.Point) {
-        self.init(x: point.x, y: point.y)
+        self.init(x: NativeCGFloat(point.x), y: NativeCGFloat(point.y))
     }
 
-    var silica: Silica.Point { Silica.Point(x: x, y: y) }
+    var silica: Silica.Point { Silica.Point(x: Double(x), y: Double(y)) }
 }
 
 extension CGSize {
 
     init(_ size: Silica.Size) {
-        self.init(width: size.width, height: size.height)
+        self.init(width: NativeCGFloat(size.width), height: NativeCGFloat(size.height))
     }
 
-    var silica: Silica.Size { Silica.Size(width: width, height: height) }
+    var silica: Silica.Size { Silica.Size(width: Double(width), height: Double(height)) }
 }
 
 extension CGRect {
@@ -236,10 +245,14 @@ extension CGRect {
 extension CGAffineTransform {
 
     init(_ transform: Silica.AffineTransform) {
-        self.init(a: transform.a, b: transform.b, c: transform.c, d: transform.d, tx: transform.tx, ty: transform.ty)
+        self.init(a: NativeCGFloat(transform.a), b: NativeCGFloat(transform.b),
+                  c: NativeCGFloat(transform.c), d: NativeCGFloat(transform.d),
+                  tx: NativeCGFloat(transform.tx), ty: NativeCGFloat(transform.ty))
     }
 
-    var silica: Silica.AffineTransform { Silica.AffineTransform(a: a, b: b, c: c, d: d, tx: tx, ty: ty) }
+    var silica: Silica.AffineTransform {
+        Silica.AffineTransform(a: Double(a), b: Double(b), c: Double(c), d: Double(d), tx: Double(tx), ty: Double(ty))
+    }
 }
 
 /// The transform a CoreGraphics function was handed, or the identity for NULL.
