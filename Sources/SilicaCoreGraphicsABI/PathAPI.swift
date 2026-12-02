@@ -74,10 +74,10 @@ internal func makePathReference(_ path: Silica.Path) -> OpaquePointer {
     return makePathReference(path.applying(SilicaCoreGraphicsABI.transform(transform)))
 }
 
-@c @implementation public func CGPathCreateWithRoundedRect(_ rect: CGRect, _ cornerWidth: Double, _ cornerHeight: Double,
+@c @implementation public func CGPathCreateWithRoundedRect(_ rect: CGRect, _ cornerWidth: NativeCGFloat, _ cornerHeight: NativeCGFloat,
                                                            _ transform: UnsafePointer<CGAffineTransform>?) -> SilicaCGPathRef {
     var path = Silica.Path()
-    path.addRoundedRect(in: rect.silica, cornerSize: Size(width: cornerWidth, height: cornerHeight))
+    path.addRoundedRect(in: rect.silica, cornerSize: Size(width: Double(cornerWidth), height: Double(cornerHeight)))
     return makePathReference(path.applying(SilicaCoreGraphicsABI.transform(transform)))
 }
 
@@ -113,31 +113,31 @@ private func build(_ path: SilicaCGMutablePathRef?, _ m: UnsafePointer<CGAffineT
     object.path.addPath(Silica.Path(elements: Array(added.elements.dropFirst(seeded))), transform: transform(m))
 }
 
-@c @implementation public func CGPathMoveToPoint(_ path: SilicaCGMutablePathRef?, _ m: UnsafePointer<CGAffineTransform>?, _ x: Double, _ y: Double) {
-    object(path, as: PathObject.self)?.path.elements.append(.move(to: Point(x: x, y: y).applying(transform(m))))
+@c @implementation public func CGPathMoveToPoint(_ path: SilicaCGMutablePathRef?, _ m: UnsafePointer<CGAffineTransform>?, _ x: NativeCGFloat, _ y: NativeCGFloat) {
+    object(path, as: PathObject.self)?.path.elements.append(.move(to: Point(x: Double(x), y: Double(y)).applying(transform(m))))
 }
 
 /// Ignored without a current point, as in CoreGraphics.
-@c @implementation public func CGPathAddLineToPoint(_ path: SilicaCGMutablePathRef?, _ m: UnsafePointer<CGAffineTransform>?, _ x: Double, _ y: Double) {
+@c @implementation public func CGPathAddLineToPoint(_ path: SilicaCGMutablePathRef?, _ m: UnsafePointer<CGAffineTransform>?, _ x: NativeCGFloat, _ y: NativeCGFloat) {
     guard let object = object(path, as: PathObject.self), object.path.currentPoint != nil else { return }
-    object.path.elements.append(.line(to: Point(x: x, y: y).applying(transform(m))))
+    object.path.elements.append(.line(to: Point(x: Double(x), y: Double(y)).applying(transform(m))))
 }
 
 @c @implementation public func CGPathAddQuadCurveToPoint(_ path: SilicaCGMutablePathRef?, _ m: UnsafePointer<CGAffineTransform>?,
-                                                         _ cpx: Double, _ cpy: Double, _ x: Double, _ y: Double) {
+                                                         _ cpx: NativeCGFloat, _ cpy: NativeCGFloat, _ x: NativeCGFloat, _ y: NativeCGFloat) {
     guard let object = object(path, as: PathObject.self), object.path.currentPoint != nil else { return }
     let t = transform(m)
-    object.path.elements.append(.quadCurve(to: Point(x: x, y: y).applying(t), control: Point(x: cpx, y: cpy).applying(t)))
+    object.path.elements.append(.quadCurve(to: Point(x: Double(x), y: Double(y)).applying(t), control: Point(x: Double(cpx), y: Double(cpy)).applying(t)))
 }
 
 @c @implementation public func CGPathAddCurveToPoint(_ path: SilicaCGMutablePathRef?, _ m: UnsafePointer<CGAffineTransform>?,
-                                                     _ cp1x: Double, _ cp1y: Double, _ cp2x: Double, _ cp2y: Double,
-                                                     _ x: Double, _ y: Double) {
+                                                     _ cp1x: NativeCGFloat, _ cp1y: NativeCGFloat, _ cp2x: NativeCGFloat, _ cp2y: NativeCGFloat,
+                                                     _ x: NativeCGFloat, _ y: NativeCGFloat) {
     guard let object = object(path, as: PathObject.self), object.path.currentPoint != nil else { return }
     let t = transform(m)
-    object.path.elements.append(.curve(to: Point(x: x, y: y).applying(t),
-                                       control1: Point(x: cp1x, y: cp1y).applying(t),
-                                       control2: Point(x: cp2x, y: cp2y).applying(t)))
+    object.path.elements.append(.curve(to: Point(x: Double(x), y: Double(y)).applying(t),
+                                       control1: Point(x: Double(cp1x), y: Double(cp1y)).applying(t),
+                                       control2: Point(x: Double(cp2x), y: Double(cp2y)).applying(t)))
 }
 
 @c @implementation public func CGPathCloseSubpath(_ path: SilicaCGMutablePathRef?) {
@@ -171,32 +171,32 @@ private func build(_ path: SilicaCGMutablePathRef?, _ m: UnsafePointer<CGAffineT
 }
 
 @c @implementation public func CGPathAddRoundedRect(_ path: SilicaCGMutablePathRef?, _ transform: UnsafePointer<CGAffineTransform>?,
-                                                    _ rect: CGRect, _ cornerWidth: Double, _ cornerHeight: Double) {
-    build(path, transform) { $0.addRoundedRect(in: rect.silica, cornerSize: Size(width: cornerWidth, height: cornerHeight)) }
+                                                    _ rect: CGRect, _ cornerWidth: NativeCGFloat, _ cornerHeight: NativeCGFloat) {
+    build(path, transform) { $0.addRoundedRect(in: rect.silica, cornerSize: Size(width: Double(cornerWidth), height: Double(cornerHeight))) }
 }
 
 @c @implementation public func CGPathAddRelativeArc(_ path: SilicaCGMutablePathRef?, _ matrix: UnsafePointer<CGAffineTransform>?,
-                                                    _ x: Double, _ y: Double, _ radius: Double,
-                                                    _ startAngle: Double, _ delta: Double) {
+                                                    _ x: NativeCGFloat, _ y: NativeCGFloat, _ radius: NativeCGFloat,
+                                                    _ startAngle: NativeCGFloat, _ delta: NativeCGFloat) {
     build(path, matrix) {
-        $0.addArc(center: Point(x: x, y: y), radius: radius, startAngle: startAngle,
-                  endAngle: startAngle + delta, clockwise: delta < 0)
+        $0.addArc(center: Point(x: Double(x), y: Double(y)), radius: Double(radius), startAngle: Double(startAngle),
+                  endAngle: Double(startAngle + delta), clockwise: delta < 0)
     }
 }
 
 @c @implementation public func CGPathAddArc(_ path: SilicaCGMutablePathRef?, _ m: UnsafePointer<CGAffineTransform>?,
-                                            _ x: Double, _ y: Double, _ radius: Double,
-                                            _ startAngle: Double, _ endAngle: Double, _ clockwise: Bool) {
+                                            _ x: NativeCGFloat, _ y: NativeCGFloat, _ radius: NativeCGFloat,
+                                            _ startAngle: NativeCGFloat, _ endAngle: NativeCGFloat, _ clockwise: Bool) {
     build(path, m) {
-        $0.addArc(center: Point(x: x, y: y), radius: radius, startAngle: startAngle, endAngle: endAngle, clockwise: clockwise)
+        $0.addArc(center: Point(x: Double(x), y: Double(y)), radius: Double(radius), startAngle: Double(startAngle), endAngle: Double(endAngle), clockwise: clockwise)
     }
 }
 
 @c @implementation public func CGPathAddArcToPoint(_ path: SilicaCGMutablePathRef?, _ m: UnsafePointer<CGAffineTransform>?,
-                                                   _ x1: Double, _ y1: Double, _ x2: Double, _ y2: Double, _ radius: Double) {
+                                                   _ x1: NativeCGFloat, _ y1: NativeCGFloat, _ x2: NativeCGFloat, _ y2: NativeCGFloat, _ radius: NativeCGFloat) {
     guard let object = object(path, as: PathObject.self), object.path.currentPoint != nil else { return }
     build(path, m) {
-        $0.addArc(tangent1End: Point(x: x1, y: y1), tangent2End: Point(x: x2, y: y2), radius: radius)
+        $0.addArc(tangent1End: Point(x: Double(x1), y: Double(y1)), tangent2End: Point(x: Double(x2), y: Double(y2)), radius: Double(radius))
     }
 }
 
@@ -241,8 +241,7 @@ private func build(_ path: SilicaCGMutablePathRef?, _ m: UnsafePointer<CGAffineT
         guard horizontal != nextHorizontal else { return false }
     }
     let xs = points.map(\.x), ys = points.map(\.y)
-    rect?.pointee = CGRect(origin: CGPoint(x: xs.min()!, y: ys.min()!),
-                           size: CGSize(width: xs.max()! - xs.min()!, height: ys.max()! - ys.min()!))
+    rect?.pointee = CGRect(Rect(x: xs.min()!, y: ys.min()!, width: xs.max()! - xs.min()!, height: ys.max()! - ys.min()!))
     return true
 }
 
@@ -324,25 +323,25 @@ private func rule(_ evenOdd: Bool) -> FillRule {
     evenOdd ? .evenOdd : .winding
 }
 
-@c @implementation public func CGPathCreateCopyByFlattening(_ path: SilicaCGPathRef?, _ flatteningThreshold: Double) -> SilicaCGPathRef? {
+@c @implementation public func CGPathCreateCopyByFlattening(_ path: SilicaCGPathRef?, _ flatteningThreshold: NativeCGFloat) -> SilicaCGPathRef? {
     guard let path = SilicaCoreGraphicsABI.path(path) else { return nil }
-    return makePathReference(path.flattened(threshold: flatteningThreshold))
+    return makePathReference(path.flattened(threshold: Double(flatteningThreshold)))
 }
 
 @c @implementation public func CGPathCreateCopyByDashingPath(_ path: SilicaCGPathRef?, _ transform: UnsafePointer<CGAffineTransform>?,
-                                                             _ phase: Double, _ lengths: UnsafePointer<Double>?,
+                                                             _ phase: NativeCGFloat, _ lengths: UnsafePointer<NativeCGFloat>?,
                                                              _ count: Int) -> SilicaCGPathRef? {
     guard let path = SilicaCoreGraphicsABI.path(path) else { return nil }
-    let dash = lengths.map { lengths in (0 ..< max(count, 0)).map { lengths[$0] } } ?? []
-    return makePathReference(path.dashed(phase: phase, lengths: dash).applying(SilicaCoreGraphicsABI.transform(transform)))
+    let dash = lengths.map { lengths in (0 ..< max(count, 0)).map { Double(lengths[$0]) } } ?? []
+    return makePathReference(path.dashed(phase: Double(phase), lengths: dash).applying(SilicaCoreGraphicsABI.transform(transform)))
 }
 
 @c @implementation public func CGPathCreateCopyByStrokingPath(_ path: SilicaCGPathRef?, _ transform: UnsafePointer<CGAffineTransform>?,
-                                                              _ lineWidth: Double, _ lineCap: CGLineCap, _ lineJoin: CGLineJoin,
-                                                              _ miterLimit: Double) -> SilicaCGPathRef? {
+                                                              _ lineWidth: NativeCGFloat, _ lineCap: CGLineCap, _ lineJoin: CGLineJoin,
+                                                              _ miterLimit: NativeCGFloat) -> SilicaCGPathRef? {
     guard let path = SilicaCoreGraphicsABI.path(path) else { return nil }
-    let style = StrokeStyle(lineWidth: lineWidth, lineCap: LineCap(rawValue: UInt8(clamping: lineCap)) ?? .butt,
-                            lineJoin: LineJoin(rawValue: UInt8(clamping: lineJoin)) ?? .miter, miterLimit: miterLimit)
+    let style = StrokeStyle(lineWidth: Double(lineWidth), lineCap: LineCap(rawValue: UInt8(clamping: lineCap)) ?? .butt,
+                            lineJoin: LineJoin(rawValue: UInt8(clamping: lineJoin)) ?? .miter, miterLimit: Double(miterLimit))
     return makePathReference(path.strokedPath(style).applying(SilicaCoreGraphicsABI.transform(transform)))
 }
 

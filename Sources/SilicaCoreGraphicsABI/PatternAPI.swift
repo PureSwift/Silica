@@ -63,11 +63,11 @@ internal final class PatternObject {
 }
 
 @c @implementation public func CGPatternCreate(_ info: UnsafeMutableRawPointer?, _ bounds: CGRect, _ matrix: CGAffineTransform,
-                                               _ xStep: Double, _ yStep: Double, _ tiling: CGPatternTiling, _ isColored: Bool,
+                                               _ xStep: NativeCGFloat, _ yStep: NativeCGFloat, _ tiling: CGPatternTiling, _ isColored: Bool,
                                                _ callbacks: UnsafePointer<CGPatternCallbacks>?) -> SilicaCGPatternRef? {
     guard let callbacks = callbacks?.pointee else { return nil }
-    return makeReference(PatternObject(info: info, bounds: bounds.silica.standardized, matrix: matrix.silica, xStep: xStep,
-                                       yStep: yStep, tiling: tiling, isColored: isColored, callbacks: callbacks))
+    return makeReference(PatternObject(info: info, bounds: bounds.silica.standardized, matrix: matrix.silica, xStep: Double(xStep),
+                                       yStep: Double(yStep), tiling: tiling, isColored: isColored, callbacks: callbacks))
 }
 
 @c @implementation public func CGPatternRetain(_ pattern: SilicaCGPatternRef?) -> SilicaCGPatternRef? {
@@ -159,7 +159,7 @@ extension PatternObject {
                     let overlap = cell.intersection(fundamental)
                     guard overlap.isNull == false, overlap.width > 0, overlap.height > 0 else { continue }
                     CGContextSaveGState(reference)
-                    CGContextTranslateCTM(reference, offset.width, offset.height)
+                    CGContextTranslateCTM(reference, NativeCGFloat(offset.width), NativeCGFloat(offset.height))
                     CGContextClipToRect(reference, CGRect(bounds))
                     drawPattern(info, reference)
                     CGContextRestoreGState(reference)
@@ -242,21 +242,21 @@ extension ContextObject {
     }
 }
 
-private func setPattern(_ c: SilicaCGContextRef?, _ pattern: SilicaCGPatternRef?, _ components: UnsafePointer<Double>?, stroke: Bool) {
+private func setPattern(_ c: SilicaCGContextRef?, _ pattern: SilicaCGPatternRef?, _ components: UnsafePointer<NativeCGFloat>?, stroke: Bool) {
     guard let target = contextObject(c), let pattern = object(pattern, as: PatternObject.self) else { return }
     let space = stroke ? target.state.strokeSpace : target.state.fillSpace
     let count = pattern.isColored ? 1 : (space.baseSpace?.numberOfComponents ?? 0) + 1
-    let values = components.map { components in (0 ..< count).map { components[$0] } } ?? [1]
+    let values = components.map { components in (0 ..< count).map { Double(components[$0]) } } ?? [1]
     target.setPattern(pattern, space: space, components: values, stroke: stroke)
 }
 
 @c @implementation public func CGContextSetFillPattern(_ c: SilicaCGContextRef?, _ pattern: SilicaCGPatternRef?,
-                                                       _ components: UnsafePointer<Double>?) {
+                                                       _ components: UnsafePointer<NativeCGFloat>?) {
     setPattern(c, pattern, components, stroke: false)
 }
 
 @c @implementation public func CGContextSetStrokePattern(_ c: SilicaCGContextRef?, _ pattern: SilicaCGPatternRef?,
-                                                         _ components: UnsafePointer<Double>?) {
+                                                         _ components: UnsafePointer<NativeCGFloat>?) {
     setPattern(c, pattern, components, stroke: true)
 }
 

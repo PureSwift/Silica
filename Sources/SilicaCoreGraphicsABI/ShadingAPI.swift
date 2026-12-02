@@ -54,14 +54,17 @@ internal final class FunctionObject {
                 input[index] = min(max(input[index], domain[index * 2]), domain[index * 2 + 1])
             }
         }
-        var output = [Double](repeating: 0, count: rangeDimension)
+        // The callback takes the header's CGFloat.
+        let nativeInput = input.map { NativeCGFloat($0) }
+        var nativeOutput = [NativeCGFloat](repeating: 0, count: rangeDimension)
         if let evaluate, rangeDimension > 0 {
-            input.withUnsafeBufferPointer { input in
-                output.withUnsafeMutableBufferPointer { output in
+            nativeInput.withUnsafeBufferPointer { input in
+                nativeOutput.withUnsafeMutableBufferPointer { output in
                     evaluate(info, input.baseAddress!, output.baseAddress!)
                 }
             }
         }
+        var output = nativeOutput.map { Double($0) }
         if let range {
             for index in 0 ..< rangeDimension {
                 output[index] = min(max(output[index], range[index * 2]), range[index * 2 + 1])
@@ -76,12 +79,12 @@ internal final class FunctionObject {
 }
 
 @c @implementation public func CGFunctionCreate(_ info: UnsafeMutableRawPointer?, _ domainDimension: Int,
-                                                _ domain: UnsafePointer<Double>?, _ rangeDimension: Int,
-                                                _ range: UnsafePointer<Double>?,
+                                                _ domain: UnsafePointer<NativeCGFloat>?, _ rangeDimension: Int,
+                                                _ range: UnsafePointer<NativeCGFloat>?,
                                                 _ callbacks: UnsafePointer<CGFunctionCallbacks>?) -> SilicaCGFunctionRef? {
     guard let callbacks = callbacks?.pointee, domainDimension >= 0, rangeDimension >= 0 else { return nil }
-    let domainValues = domain.map { domain in (0 ..< domainDimension * 2).map { domain[$0] } }
-    let rangeValues = range.map { range in (0 ..< rangeDimension * 2).map { range[$0] } }
+    let domainValues = domain.map { domain in (0 ..< domainDimension * 2).map { Double(domain[$0]) } }
+    let rangeValues = range.map { range in (0 ..< rangeDimension * 2).map { Double(range[$0]) } }
     return makeReference(FunctionObject(info: info, domainDimension: domainDimension, domain: domainValues,
                                         rangeDimension: rangeDimension, range: rangeValues, callbacks: callbacks))
 }
@@ -161,10 +164,10 @@ private func makeShading(_ space: SilicaCGColorSpaceRef?, _ function: SilicaCGFu
     makeShading(space, function, .axial(start: start.silica, end: end.silica), extendStart, extendEnd)
 }
 
-@c @implementation public func CGShadingCreateRadial(_ space: SilicaCGColorSpaceRef?, _ start: CGPoint, _ startRadius: Double,
-                                                     _ end: CGPoint, _ endRadius: Double, _ function: SilicaCGFunctionRef?,
+@c @implementation public func CGShadingCreateRadial(_ space: SilicaCGColorSpaceRef?, _ start: CGPoint, _ startRadius: NativeCGFloat,
+                                                     _ end: CGPoint, _ endRadius: NativeCGFloat, _ function: SilicaCGFunctionRef?,
                                                      _ extendStart: Bool, _ extendEnd: Bool) -> SilicaCGShadingRef? {
-    makeShading(space, function, .radial(start: start.silica, startRadius: startRadius, end: end.silica, endRadius: endRadius),
+    makeShading(space, function, .radial(start: start.silica, startRadius: Double(startRadius), end: end.silica, endRadius: Double(endRadius)),
                 extendStart, extendEnd)
 }
 

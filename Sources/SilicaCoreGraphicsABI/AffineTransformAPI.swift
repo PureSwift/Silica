@@ -25,21 +25,21 @@ import WASILibc
 
 // The functions of CGAffineTransform.h, in its order.
 
-@c @implementation public func CGAffineTransformMake(_ a: Double, _ b: Double, _ c: Double, _ d: Double,
-                                                     _ tx: Double, _ ty: Double) -> CGAffineTransform {
+@c @implementation public func CGAffineTransformMake(_ a: NativeCGFloat, _ b: NativeCGFloat, _ c: NativeCGFloat, _ d: NativeCGFloat,
+                                                     _ tx: NativeCGFloat, _ ty: NativeCGFloat) -> CGAffineTransform {
     CGAffineTransform(a: a, b: b, c: c, d: d, tx: tx, ty: ty)
 }
 
-@c @implementation public func CGAffineTransformMakeTranslation(_ tx: Double, _ ty: Double) -> CGAffineTransform {
-    CGAffineTransform(Silica.AffineTransform(translationX: tx, y: ty))
+@c @implementation public func CGAffineTransformMakeTranslation(_ tx: NativeCGFloat, _ ty: NativeCGFloat) -> CGAffineTransform {
+    CGAffineTransform(Silica.AffineTransform(translationX: Double(tx), y: Double(ty)))
 }
 
-@c @implementation public func CGAffineTransformMakeScale(_ sx: Double, _ sy: Double) -> CGAffineTransform {
-    CGAffineTransform(Silica.AffineTransform(scaleX: sx, y: sy))
+@c @implementation public func CGAffineTransformMakeScale(_ sx: NativeCGFloat, _ sy: NativeCGFloat) -> CGAffineTransform {
+    CGAffineTransform(Silica.AffineTransform(scaleX: Double(sx), y: Double(sy)))
 }
 
-@c @implementation public func CGAffineTransformMakeRotation(_ angle: Double) -> CGAffineTransform {
-    CGAffineTransform(Silica.AffineTransform(rotationAngle: angle))
+@c @implementation public func CGAffineTransformMakeRotation(_ angle: NativeCGFloat) -> CGAffineTransform {
+    CGAffineTransform(Silica.AffineTransform(rotationAngle: Double(angle)))
 }
 
 @c @implementation public func CGAffineTransformIsIdentity(_ t: CGAffineTransform) -> Bool {
@@ -50,16 +50,16 @@ import WASILibc
     t1.silica == t2.silica
 }
 
-@c @implementation public func CGAffineTransformTranslate(_ t: CGAffineTransform, _ tx: Double, _ ty: Double) -> CGAffineTransform {
-    CGAffineTransform(t.silica.translatedBy(x: tx, y: ty))
+@c @implementation public func CGAffineTransformTranslate(_ t: CGAffineTransform, _ tx: NativeCGFloat, _ ty: NativeCGFloat) -> CGAffineTransform {
+    CGAffineTransform(t.silica.translatedBy(x: Double(tx), y: Double(ty)))
 }
 
-@c @implementation public func CGAffineTransformScale(_ t: CGAffineTransform, _ sx: Double, _ sy: Double) -> CGAffineTransform {
-    CGAffineTransform(t.silica.scaledBy(x: sx, y: sy))
+@c @implementation public func CGAffineTransformScale(_ t: CGAffineTransform, _ sx: NativeCGFloat, _ sy: NativeCGFloat) -> CGAffineTransform {
+    CGAffineTransform(t.silica.scaledBy(x: Double(sx), y: Double(sy)))
 }
 
-@c @implementation public func CGAffineTransformRotate(_ t: CGAffineTransform, _ angle: Double) -> CGAffineTransform {
-    CGAffineTransform(t.silica.rotated(by: angle))
+@c @implementation public func CGAffineTransformRotate(_ t: CGAffineTransform, _ angle: NativeCGFloat) -> CGAffineTransform {
+    CGAffineTransform(t.silica.rotated(by: Double(angle)))
 }
 
 @c @implementation public func CGAffineTransformInvert(_ t: CGAffineTransform) -> CGAffineTransform {
