@@ -33,6 +33,10 @@ public enum QuartzBackend: SilicaBackendProtocol {
         CoreTextFontHandle(name: name)
     }
 
+    public static func fontFace(file path: String, index: Int) -> (any FontFace)? {
+        CoreTextFontHandle(file: path, index: index)
+    }
+
     public static func decodePNG(_ data: Data) -> Silica.Image? {
         guard let source = ImageIO.CGImageSourceCreateWithData(data as CFData, nil),
             let nativeImage = ImageIO.CGImageSourceCreateImageAtIndex(source, 0, nil)
