@@ -74,6 +74,14 @@ public struct Font {
         self.init(face: face, size: size)
     }
 
+    /// A face of a font file, which needn't be installed, from the
+    /// registered default backend: the face at `index` of a collection
+    /// (`.ttc`), or the file's only face at 0.
+    public init?(file path: String, index: Int, size: Double) {
+        guard let face = SilicaBackend.fontFace(file: path, index: index) else { return nil }
+        self.init(face: face, size: size)
+    }
+
     /// The same font at another size.
     public func withSize(_ size: Double) -> Font {
         Font(face: face, size: size)

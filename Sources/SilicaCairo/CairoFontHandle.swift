@@ -64,12 +64,14 @@ public final class CairoFontHandle: Silica.FontFace {
         }
     }
 
-    /// A font from a font file, as fonts made from data are loaded.
-    public init?(file path: String) {
+    /// A face of a font file, as fonts made from data are loaded: the face
+    /// at `index` of a collection (`.ttc`), or the file's only face at 0.
+    public init?(file path: String, index: Int = 0) {
 
+        guard index >= 0, let faceIndex = Int32(exactly: index) else { return nil }
         let pattern = FontConfig.Pattern()
         guard pattern.setString(path, for: FontConfig.Pattern.Key(rawValue: "file")),
-            pattern.setInteger(0, for: FontConfig.Pattern.Key(rawValue: "index"))
+            pattern.setInteger(faceIndex, for: FontConfig.Pattern.Key(rawValue: "index"))
             else { return nil }
 
         let face = Cairo.FontFace(pattern: pattern)
@@ -88,7 +90,7 @@ public final class CairoFontHandle: Silica.FontFace {
 
         self.scaledFont = scaledFont
         self.familyName = scaledFont.fullName
-        self.file = (path, 0)
+        self.file = (path, index)
     }
 
     // MARK: - FontFace

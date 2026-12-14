@@ -20,6 +20,10 @@ public protocol SilicaBackendProtocol {
     /// A platform font by name (e.g. `"TimesNewRoman-Bold"`).
     static func fontFace(named name: String) -> (any FontFace)?
 
+    /// A face of a font file, which needn't be installed: the face at
+    /// `index` of a collection (`.ttc`), or the file's only face at 0.
+    static func fontFace(file path: String, index: Int) -> (any FontFace)?
+
     /// Decodes PNG data into an image.
     static func decodePNG(_ data: Data) -> Image?
 
@@ -28,6 +32,12 @@ public protocol SilicaBackendProtocol {
 
     /// A bitmap renderer `size` points across, with `scale` pixels per point.
     static func makeBitmapRenderer(size: Size, scale: Double) -> (any Renderer)?
+}
+
+public extension SilicaBackendProtocol {
+
+    /// No fonts from files, for a backend that can't load them.
+    static func fontFace(file path: String, index: Int) -> (any FontFace)? { nil }
 }
 
 /// The registered default rendering backend.
@@ -44,6 +54,8 @@ public enum SilicaBackend {
         public let name: String
 
         public let fontFace: (String) -> (any FontFace)?
+
+        public let fontFaceFromFile: (String, Int) -> (any FontFace)?
 
         public let decodePNG: (Data) -> Image?
 
@@ -63,6 +75,7 @@ public enum SilicaBackend {
         `default` = Backend(
             name: name,
             fontFace: { T.fontFace(named: $0) },
+            fontFaceFromFile: { T.fontFace(file: $0, index: $1) },
             decodePNG: { T.decodePNG($0) },
             encodePNG: { T.encodePNG($0) },
             makeBitmapRenderer: { T.makeBitmapRenderer(size: $0, scale: $1) }
@@ -83,6 +96,19 @@ public enum SilicaBackend {
             return face
         }
         guard let face = backend.fontFace(name) else { return nil }
+        fontFaces[key] = face
+        return face
+    }
+
+    /// A face of a font file from the default backend, loaded once.
+    public static func fontFace(file path: String, index: Int = 0) -> (any FontFace)? {
+        guard let backend = `default`, index >= 0 else { return nil }
+        // Apart from names: a name has no "/".
+        let key = backend.name + "/file:" + String(index) + ":" + path
+        if let face = fontFaces[key] {
+            return face
+        }
+        guard let face = backend.fontFaceFromFile(path, index) else { return nil }
         fontFaces[key] = face
         return face
     }

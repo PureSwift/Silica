@@ -34,6 +34,10 @@ public enum CairoBackend: SilicaBackendProtocol {
         CairoFontHandle(named: name)
     }
 
+    public static func fontFace(file path: String, index: Int) -> (any Silica.FontFace)? {
+        CairoFontHandle(file: path, index: index)
+    }
+
     public static func decodePNG(_ data: Data) -> Silica.Image? {
         guard let decoded = try? Cairo.Surface.Image(png: data) else { return nil }
         // PNGs decode to RGB24 or A8 surfaces too

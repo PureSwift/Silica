@@ -67,6 +67,48 @@ final class FontTests: XCTestCase {
         XCTAssertEqual(lines, ["one two", "three four"])
         XCTAssertEqual(font.lines(of: "a\nb", maxWidth: 0), ["a", "b"])
     }
+
+    /// A TrueType file with one face that the system has.
+    static let trueTypeFile = [
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        "/usr/share/fonts/truetype/liberation/LiberationSerif-Regular.ttf",
+        "/System/Library/Fonts/Supplemental/Arial.ttf",
+    ].first { FileManager.default.fileExists(atPath: $0) }
+
+    func testFontFromFile() throws {
+        let path = try XCTUnwrap(Self.trueTypeFile, "No TrueType font file")
+        let font = try XCTUnwrap(Silica.Font(file: path, index: 0, size: 12))
+        let face = try XCTUnwrap(font.face as? CairoFontHandle)
+        XCTAssertEqual(face.file?.path, path)
+        XCTAssertEqual(face.file?.index, 0)
+        XCTAssertGreaterThan(font.ascent, 0)
+        XCTAssertNotEqual(font.glyph(for: "A"), 0)
+        // Loaded once.
+        XCTAssertTrue(SilicaBackend.fontFace(file: path) === font.face)
+    }
+
+    func testNoFontFromAMissingFaceOrFile() throws {
+        let path = try XCTUnwrap(Self.trueTypeFile, "No TrueType font file")
+        XCTAssertNil(Silica.Font(file: path, index: 1, size: 12))
+        XCTAssertNil(Silica.Font(file: path, index: -1, size: 12))
+        XCTAssertNil(Silica.Font(file: "/nonexistent/font.ttf", index: 0, size: 12))
+        XCTAssertNil(Silica.Font(file: #filePath, index: 0, size: 12))
+    }
+
+    func testFaceOfACollection() throws {
+        let path = "/System/Library/Fonts/Helvetica.ttc"
+        try XCTSkipUnless(FileManager.default.fileExists(atPath: path), "No font collection")
+        let first = try XCTUnwrap(CairoFontHandle(file: path, index: 0))
+        let second = try XCTUnwrap(CairoFontHandle(file: path, index: 1))
+        XCTAssertEqual(second.file?.index, 1)
+        // The collection's second face is Helvetica Bold, whose letters
+        // are wider than the first's. (Cairo names both "Helvetica".)
+        let letters = "Wide".unicodeScalars
+        let width = { (face: CairoFontHandle) in
+            face.advances(for: letters.map(face.glyph(for:))).reduce(0, +)
+        }
+        XCTAssertGreaterThan(width(second), width(first))
+    }
 }
 
 #endif // canImport(Cairo)

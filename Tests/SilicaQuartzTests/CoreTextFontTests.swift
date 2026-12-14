@@ -45,6 +45,29 @@ final class CoreTextFontTests: XCTestCase {
     func testUnknownFont() {
         XCTAssertNil(Silica.Font(name: "ThisFontDoesNotExist-Bold", size: 12))
     }
+
+    func testFontFromFile() throws {
+        let path = "/System/Library/Fonts/Supplemental/Arial.ttf"
+        try XCTSkipUnless(FileManager.default.fileExists(atPath: path), "No Arial")
+        let font = try XCTUnwrap(Silica.Font(file: path, index: 0, size: 12))
+        XCTAssertEqual(font.familyName, "Arial")
+        XCTAssertGreaterThan(font.ascent, 0)
+        XCTAssertNotEqual(font.glyph(for: "A"), 0)
+        XCTAssertNil(Silica.Font(file: path, index: 1, size: 12))
+        XCTAssertNil(Silica.Font(file: path, index: -1, size: 12))
+        XCTAssertNil(Silica.Font(file: "/nonexistent/font.ttf", index: 0, size: 12))
+        XCTAssertNil(Silica.Font(file: #filePath, index: 0, size: 12))
+    }
+
+    func testFaceOfACollection() throws {
+        let path = "/System/Library/Fonts/Helvetica.ttc"
+        try XCTSkipUnless(FileManager.default.fileExists(atPath: path), "No font collection")
+        let first = try XCTUnwrap(CoreTextFontHandle(file: path, index: 0))
+        let second = try XCTUnwrap(CoreTextFontHandle(file: path, index: 1))
+        XCTAssertEqual(first.familyName, "Helvetica")
+        XCTAssertEqual(second.familyName, "Helvetica")
+        XCTAssertNotEqual(first.fullName, second.fullName)
+    }
 }
 
 #endif

@@ -46,6 +46,19 @@ public final class CoreTextFontHandle: FontFace {
         self.init(ctFont: ctFont)
     }
 
+    /// A face of a font file, which needn't be installed: the face at
+    /// `index` of a collection (`.ttc`), or the file's only face at 0.
+    public convenience init?(file path: String, index: Int = 0) {
+
+        guard index >= 0,
+            let descriptors = CTFontManagerCreateFontDescriptorsFromURL(URL(fileURLWithPath: path) as CFURL)
+                as? [CTFontDescriptor],
+            index < descriptors.count
+            else { return nil }
+
+        self.init(ctFont: CTFontCreateWithFontDescriptor(descriptors[index], 1.0, nil))
+    }
+
     private static func resolve(name: String) -> CTFont? {
 
         // 1. exact PostScript name
