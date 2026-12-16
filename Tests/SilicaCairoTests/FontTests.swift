@@ -109,6 +109,22 @@ final class FontTests: XCTestCase {
         }
         XCTAssertGreaterThan(width(second), width(first))
     }
+
+    /// Fonts/Variable.ttf's "A" is 700 units wide of 1000, and 100 more at
+    /// its heaviest, 900.
+    func testVariations() throws {
+        let path = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fonts/Variable.ttf").path
+        func width(_ variations: [String: Double]) throws -> Double {
+            let face = try XCTUnwrap(CairoFontHandle(file: path, variations: variations))
+            return face.advances(for: [face.glyph(for: "A")])[0]
+        }
+        XCTAssertEqual(try width([:]), 0.7, accuracy: 0.001)
+        XCTAssertEqual(try width(["wght": 900]), 0.8, accuracy: 0.001)
+        XCTAssertEqual(try width(["wght": 650, "TEST": 3]), 0.75, accuracy: 0.001)
+        // Past the end of the axis, and an axis it doesn't have.
+        XCTAssertEqual(try width(["wght": 2000]), 0.8, accuracy: 0.001)
+        XCTAssertEqual(try width(["wdth": 50]), 0.7, accuracy: 0.001)
+    }
 }
 
 #endif // canImport(Cairo)
