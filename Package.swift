@@ -141,7 +141,8 @@ let package = Package(
             dependencies: [
                 .target(name: "SilicaCairo", condition: .when(traits: ["Cairo"])),
                 "SilicaTestSupport"
-            ]
+            ],
+            exclude: ["Fonts"]
         ),
         .testTarget(
             name: "SilicaQuartzTests",
