@@ -66,13 +66,22 @@ public final class CairoFontHandle: Silica.FontFace {
 
     /// A face of a font file, as fonts made from data are loaded: the face
     /// at `index` of a collection (`.ttc`), or the file's only face at 0.
-    public init?(file path: String, index: Int = 0) {
+    ///
+    /// A variable font is drawn at `variations`, its axes by their tags,
+    /// such as `["wght": 650]`, and at the defaults of the axes left out.
+    public init?(file path: String, index: Int = 0, variations: [String: Double] = [:]) {
 
         guard index >= 0, let faceIndex = Int32(exactly: index) else { return nil }
         let pattern = FontConfig.Pattern()
         guard pattern.setString(path, for: FontConfig.Pattern.Key(rawValue: "file")),
             pattern.setInteger(faceIndex, for: FontConfig.Pattern.Key(rawValue: "index"))
             else { return nil }
+
+        if variations.isEmpty == false {
+            let axes = variations.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }
+            guard pattern.setString(axes.joined(separator: ","), for: FontConfig.Pattern.Key(rawValue: "fontvariations"))
+                else { return nil }
+        }
 
         let face = Cairo.FontFace(pattern: pattern)
         guard face.status == .success else { return nil }
