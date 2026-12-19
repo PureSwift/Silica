@@ -12,6 +12,10 @@ let package = Package(
             targets: ["Silica"]
         ),
         .library(
+            name: "SilicaOnyx2D",
+            targets: ["SilicaOnyx2D"]
+        ),
+        .library(
             name: "SilicaCairo",
             targets: ["SilicaCairo"]
         ),
@@ -42,15 +46,24 @@ let package = Package(
         )
     ],
     traits: [
+        // Builds SilicaOnyx2D's renderer, which draws in pure Swift, with SwiftTextFont for fonts.
+        // The default backend.
+        .trait(name: "Onyx2D"),
         // Builds SilicaCairo's renderer, with the Cairo and FontConfig packages.
         .trait(name: "Cairo"),
         // Builds SilicaWeb's renderer, with JavaScriptKit.
         .trait(name: "Web"),
         .trait(name: "Quartz"),
         .trait(name: "Nintendo3DS"),
-        .default(enabledTraits: ["Cairo", "Quartz"])
+        .default(enabledTraits: ["Onyx2D"])
     ],
     dependencies: [
+        // Fonts for the Onyx2D backend: TrueType and OpenType files read in pure Swift.
+        .package(
+            url: "https://github.com/PureSwift/swift-text.git",
+            branch: "master",
+            traits: []
+        ),
         .package(
             url: "https://github.com/PureSwift/Cairo.git",
             from: "1.4.0"
@@ -68,6 +81,17 @@ let package = Package(
         .target(
             name: "Silica",
             exclude: ["CMakeLists.txt"]
+        ),
+        .target(
+            name: "SilicaOnyx2D",
+            dependencies: [
+                "Silica",
+                .product(
+                    name: "SwiftTextFont",
+                    package: "swift-text",
+                    condition: .when(traits: ["Onyx2D"])
+                )
+            ]
         ),
         .target(
             name: "SilicaCairo",
@@ -135,6 +159,13 @@ let package = Package(
         .testTarget(
             name: "SilicaTests",
             dependencies: ["Silica"]
+        ),
+        .testTarget(
+            name: "SilicaOnyx2DTests",
+            dependencies: [
+                .target(name: "SilicaOnyx2D", condition: .when(traits: ["Onyx2D"])),
+                "SilicaTestSupport"
+            ]
         ),
         .testTarget(
             name: "SilicaCairoTests",
