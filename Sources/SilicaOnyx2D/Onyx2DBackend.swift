@@ -7,10 +7,10 @@
 //
 
 #if !SWIFT_PACKAGE || Onyx2D
-#if !canImport(Darwin) && canImport(FoundationEssentials)
-import FoundationEssentials
-#elseif canImport(Foundation)
+#if canImport(Foundation)
 import Foundation
+#elseif canImport(FoundationEssentials)
+import FoundationEssentials
 #endif
 #if canImport(Silica)
 import Silica
