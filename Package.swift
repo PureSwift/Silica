@@ -4,7 +4,12 @@ import PackageDescription
 let package = Package(
     name: "Silica",
     platforms: [
-        .macOS(.v13)
+        .macOS(.v13),
+        .iOS(.v16),
+        .macCatalyst(.v16),
+        .watchOS(.v9),
+        .tvOS(.v16),
+        .visionOS(.v1)
     ],
     products: [
         .library(
@@ -61,7 +66,7 @@ let package = Package(
         // Fonts for the Onyx2D backend: TrueType and OpenType files read in pure Swift.
         .package(
             url: "https://github.com/PureSwift/swift-text.git",
-            branch: "master",
+            from: "0.1.2",
             traits: []
         ),
         .package(
