@@ -33,6 +33,23 @@ final class Onyx2DTests: XCTestCase {
         return [UInt8](image.data[o ..< o + 4])
     }
 
+    func testReplacePixelsDuringTransparencyLayer() throws {
+        let renderer = try XCTUnwrap(Onyx2DRenderer(size: Size(width: 2, height: 1)))
+        let context = GraphicsContext(renderer)
+        context.beginTransparencyLayer()
+        context.fillColor = .black
+        context.fill(Rect(x: 0, y: 0, width: 1, height: 1))
+        context.concatenate(AffineTransform(scaleX: 0, y: 0))
+
+        let pixels = Data([255, 0, 0, 255, 0, 0, 255, 255])
+        XCTAssertTrue(renderer.replacePixels(pixels))
+        XCTAssertFalse(renderer.replacePixels(Data([0])))
+        XCTAssertEqual(renderer.makeImage()?.data, pixels)
+
+        context.endTransparencyLayer()
+        XCTAssertEqual(renderer.makeImage()?.data, Data([0, 0, 0, 255, 0, 0, 255, 255]))
+    }
+
     func testSolidRectangle() throws {
         let c = try context(20, 20)
         c.fillColor = Color(red: 1, green: 0, blue: 0)

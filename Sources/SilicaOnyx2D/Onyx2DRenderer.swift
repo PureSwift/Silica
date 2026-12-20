@@ -316,6 +316,17 @@ public final class Onyx2DRenderer: Renderer {
 
     public func finish() throws(SilicaError) { }
 
+    /// Replaces the destination bitmap's premultiplied RGBA pixels in top-to-bottom
+    /// order. The byte count must equal the bitmap's width times height times four.
+    /// This includes the base bitmap while a transparency layer is active and
+    /// does not affect the graphics state or the contents of any active layer.
+    @discardableResult
+    public func replacePixels(_ pixels: Data) -> Bool {
+        guard pixels.count == surfaces[0].data.count else { return false }
+        surfaces[0].data = Array(pixels)
+        return true
+    }
+
     public func makeImage() -> Image? {
         Image(width: pixelWidth, height: pixelHeight, bytesPerRow: pixelWidth * 4,
               data: Data(surfaces[0].data), scale: scale)
