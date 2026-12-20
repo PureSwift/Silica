@@ -66,7 +66,7 @@ let package = Package(
         // Fonts for the Onyx2D backend: TrueType and OpenType files read in pure Swift.
         .package(
             url: "https://github.com/PureSwift/swift-text.git",
-            from: "0.1.1",
+            from: "0.1.2",
             traits: []
         ),
         .package(
