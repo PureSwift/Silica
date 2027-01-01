@@ -12,10 +12,6 @@
 
 import CSilicaCoreGraphics
 import Silica
-#if (!SWIFT_PACKAGE || Cairo) && canImport(Cairo)
-import Cairo
-import SilicaCairo
-#endif
 
 // The functions of CGPattern.h, and the patterns and tiled images contexts paint.
 
@@ -79,47 +75,10 @@ internal final class PatternObject {
     release(pattern)
 }
 
-// Patterns paint with Cairo, where contexts draw.
-#if (!SWIFT_PACKAGE || Cairo) && canImport(Cairo)
+// Patterns paint where contexts draw.
+#if ((!SWIFT_PACKAGE || Cairo) && canImport(Cairo)) || (SWIFT_PACKAGE && Onyx2D)
 
 // MARK: - Tiles
-
-/// The bitmap info of a bitmap in Cairo's own layout, which a Cairo surface
-/// draws into directly.
-internal let cairoNativeBitmapInfo: UInt32 = 1.littleEndian == 1
-    ? CGBitmapInfo(kCGImageAlphaPremultipliedFirst) | CGBitmapInfo(kCGBitmapByteOrder32Little)
-    : CGBitmapInfo(kCGImageAlphaPremultipliedFirst)
-
-/// A Cairo surface of premultiplied RGBA pixels, rows from the top.
-internal func makeSurface(rgba image: Silica.Image) -> Cairo.Surface.Image? {
-    guard image.width > 0, image.height > 0,
-          let surface = try? Cairo.Surface.Image(format: .argb32, width: image.width, height: image.height) else { return nil }
-    let stride = surface.stride
-    image.data.withUnsafeBytes { source in
-        _ = surface.withUnsafeMutableBytes { pixels in
-            for y in 0 ..< image.height {
-                let row = UnsafeMutableRawPointer(pixels + y * stride)
-                for x in 0 ..< image.width {
-                    let offset = y * image.bytesPerRow + x * 4
-                    let word = UInt32(source[offset + 3]) << 24 | UInt32(source[offset]) << 16
-                        | UInt32(source[offset + 1]) << 8 | UInt32(source[offset + 2])
-                    row.storeBytes(of: word, toByteOffset: x * 4, as: UInt32.self)
-                }
-            }
-        }
-    }
-    surface.markDirty()
-    return surface
-}
-
-/// A Cairo source repeating a tile: the tile's pixels lie in device space by
-/// `tileToDevice`, from its top left.
-internal func repeating(_ tile: Cairo.Surface.Image, tileToDevice: Silica.AffineTransform) -> CairoRenderer.Source? {
-    guard let deviceToTile = tileToDevice.invertedIfPossible() else { return nil }
-    let pattern = Cairo.Pattern(surface: tile)
-    pattern.extend = .repeat
-    return CairoRenderer.Source(pattern: pattern, deviceMatrix: deviceToTile.toCairo())
-}
 
 extension PatternObject {
 
@@ -127,7 +86,7 @@ extension PatternObject {
     /// a step across, and where the tile lies in pattern space: from its top
     /// left pixel, a cell's origin. The cell draws in `color` unless it sets
     /// its own, as Apple's stencils do, and the tile's opacity is times `alpha`.
-    func makeTile(color: Silica.Color?, alpha: Double) -> (surface: Cairo.Surface.Image, tileToPattern: Silica.AffineTransform)? {
+    func makeTile(color: Silica.Color?, alpha: Double) -> (image: Silica.Image, tileToPattern: Silica.AffineTransform)? {
         let step = self.step
         guard step.width > 0, step.height > 0, step.width.isFinite, step.height.isFinite else { return nil }
         // a pixel of the tile a pixel of the device
@@ -137,7 +96,7 @@ extension PatternObject {
         let height = min(max(Int((step.height * scaleY - 1e-6).rounded(.up)), 1), 4096)
         let pixelsX = Double(width) / step.width, pixelsY = Double(height) / step.height
         guard let reference = makeBitmapContext(nil, width, height, 8, width * 4, ColorSpaceObject.deviceRGB,
-                                                cairoNativeBitmapInfo, nil),
+                                                nativeBitmapInfo, nil),
               let tile = object(reference, as: ContextObject.self) else { return nil }
         defer { release(reference) }
         // the tile context's user space is pattern space, the tile a step from the cell's origin
@@ -166,37 +125,10 @@ extension PatternObject {
                 }
             }
         }
-        // copied out, painted as the pattern is
-        let storage = tile.bitmap
-        storage.surface.flush()
-        guard let surface = try? Cairo.Surface.Image(format: .argb32, width: width, height: height) else { return nil }
-        let stride = surface.stride
-        _ = surface.withUnsafeMutableBytes { pixels in
-            for y in 0 ..< height {
-                let source = UnsafeRawPointer(storage.data + y * storage.bytesPerRow)
-                let target = UnsafeMutableRawPointer(pixels + y * stride)
-                for x in 0 ..< width {
-                    let word = source.load(fromByteOffset: x * 4, as: UInt32.self)
-                    target.storeBytes(of: scale(word, by: alpha), toByteOffset: x * 4, as: UInt32.self)
-                }
-            }
-        }
-        surface.markDirty()
         // tile pixels from the top left, to pattern space, y up
         let tileToPattern = Silica.AffineTransform(a: 1 / pixelsX, b: 0, c: 0, d: -1 / pixelsY,
                                                    tx: bounds.minX, ty: bounds.minY + Double(height) / pixelsY)
-        return (surface, tileToPattern)
-    }
-}
-
-/// A premultiplied pixel, 0xAARRGGBB, with its opacity times the alpha.
-private func scale(_ word: UInt32, by alpha: Double) -> UInt32 {
-    guard alpha < 1 else { return word }
-    let scale = max(alpha, 0)
-    return (0 ..< 4).reduce(UInt32(0)) { result, index in
-        let shift = UInt32(index * 8)
-        let component = Double((word >> shift) & 0xFF) * scale
-        return result | UInt32(min(component, 255).rounded()) << shift
+        return (tile.bitmap.image(alpha: alpha), tileToPattern)
     }
 }
 
@@ -211,7 +143,7 @@ extension ContextObject {
 
     /// Paints with the renderer drawing into the bitmap, keeping the bitmap's
     /// memory in step around it.
-    func paintDirectly(_ body: (CairoRenderer) -> Void) {
+    func paintDirectly(_ body: (BitmapRenderer) -> Void) {
         bitmap.pull()
         body(bitmap.renderer)
         bitmap.push()
@@ -233,7 +165,7 @@ extension ContextObject {
         guard let tile = pattern.makeTile(color: stencil, alpha: alpha) else { return }
         let phase = Silica.AffineTransform(translationX: state.patternPhase.width, y: state.patternPhase.height)
         let tileToDevice = tile.tileToPattern.concatenating(pattern.matrix).concatenating(phase).concatenating(baseToDevice)
-        guard let source = repeating(tile.surface, tileToDevice: tileToDevice) else { return }
+        guard let source = repeating(tile.image, tileToDevice: tileToDevice) else { return }
         if stroke {
             bitmap.renderer.setStrokeSource(source)
         } else {
@@ -267,12 +199,12 @@ private func setPattern(_ c: SilicaCGContextRef?, _ pattern: SilicaCGPatternRef?
 @c @implementation public func CGContextDrawTiledImage(_ c: SilicaCGContextRef?, _ rect: CGRect, _ image: SilicaCGImageRef?) {
     guard let target = contextObject(c), let image = object(image, as: ImageObject.self) else { return }
     let rect = rect.silica.standardized
-    guard rect.width > 0, rect.height > 0, let surface = makeSurface(rgba: image.silica) else { return }
+    guard rect.width > 0, rect.height > 0 else { return }
     // the image's pixels from its top left, upright in the rectangle
     let tileToUser = Silica.AffineTransform(a: rect.width / Double(image.width), b: 0, c: 0, d: -rect.height / Double(image.height),
                                             tx: rect.minX, ty: rect.maxY)
     let tileToDevice = tileToUser.concatenating(target.context.ctm).concatenating(target.baseToDevice)
-    guard let source = repeating(surface, tileToDevice: tileToDevice) else { return }
+    guard let source = repeating(image.silica, tileToDevice: tileToDevice) else { return }
     target.paintDirectly { $0.paint(source) }
 }
 
