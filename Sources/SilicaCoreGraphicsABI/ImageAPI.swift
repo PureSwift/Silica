@@ -540,7 +540,7 @@ internal final class ImageObject {
 // MARK: - PNG
 
 // The backend contexts draw with reads PNGs.
-#if ((!SWIFT_PACKAGE || Cairo) && canImport(Cairo)) || (SWIFT_PACKAGE && Onyx2D)
+#if ((!SWIFT_PACKAGE || CoreGraphicsCairo) && canImport(Cairo)) || (SWIFT_PACKAGE && Onyx2D)
 
 /// A PNG's image: RGBA, its alpha not premultiplied, or RGB with a skipped
 /// byte where it's opaque, as the backend decodes it.
