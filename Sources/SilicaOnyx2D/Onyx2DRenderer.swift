@@ -60,6 +60,9 @@ public final class Onyx2DRenderer: Renderer {
 
     private var layers: [Layer] = []
 
+    /// The rows of the bitmap painted since they were last asked for.
+    private var changedRows: Range<Int>?
+
     // MARK: - Initialization
 
     /// A bitmap `size` points across with `scale` pixels per point, or nil for a size with no pixels.
@@ -101,12 +104,16 @@ public final class Onyx2DRenderer: Renderer {
         state.antialias = shouldAntialias
     }
 
+    /// Fills with the color, in place of a fill pattern.
     public func setFillColor(_ color: Color) {
         state.fillColor = color
+        state.fillPattern = nil
     }
 
+    /// Strokes with the color, in place of a stroke pattern.
     public func setStrokeColor(_ color: Color) {
         state.strokeColor = color
+        state.strokePattern = nil
     }
 
     public func setStrokeStyle(_ style: StrokeStyle) {
@@ -124,11 +131,11 @@ public final class Onyx2DRenderer: Renderer {
     // MARK: - Painting
 
     public func fill(_ path: Path, rule: FillRule) {
-        paint(polygons(of: path), evenOdd: rule == .evenOdd, color: state.fillColor)
+        paint(polygons(of: path), evenOdd: rule == .evenOdd, color: state.fillColor, pattern: state.fillPattern)
     }
 
     public func stroke(_ path: Path) {
-        paint(strokePolygons(of: path), evenOdd: false, color: state.strokeColor)
+        paint(strokePolygons(of: path), evenOdd: false, color: state.strokeColor, pattern: state.strokePattern)
     }
 
     public func clip(to path: Path, rule: FillRule) {
@@ -145,6 +152,7 @@ public final class Onyx2DRenderer: Renderer {
         let mask = Onyx2DRasterizer.rasterize([devicePolygon(of: rect)], evenOdd: false,
                                               antialias: state.antialias, width: pixelWidth, height: pixelHeight)
         let surface = surface
+        noteChange(of: mask)
         forEachPixel(of: mask) { x, y, coverage in
             let offset = (y * pixelWidth + x) * 4
             surface.composite(.clear, coverage: coverage, mode: .copy, at: offset)
@@ -250,6 +258,7 @@ public final class Onyx2DRenderer: Renderer {
             paintShadow(of: alpha, shadow: shadow, alpha: layer.alpha)
         }
         let opacity = Float(layer.alpha)
+        noteChange(rows: 0 ..< pixelHeight)
         for index in 0 ..< pixelWidth * pixelHeight {
             let offset = index * 4
             guard layerSurface.data[offset + 3] > 0 else { continue }
@@ -290,13 +299,13 @@ public final class Onyx2DRenderer: Renderer {
         polygons = self.polygons(of: path)
         switch mode {
         case .fill, .fillClip, .fillStroke, .fillStrokeClip:
-            paint(polygons, evenOdd: false, color: state.fillColor)
+            paint(polygons, evenOdd: false, color: state.fillColor, pattern: state.fillPattern)
         default:
             break
         }
         switch mode {
         case .stroke, .strokeClip, .fillStroke, .fillStrokeClip:
-            paint(strokePolygons(of: path), evenOdd: false, color: state.strokeColor)
+            paint(strokePolygons(of: path), evenOdd: false, color: state.strokeColor, pattern: state.strokePattern)
         default:
             break
         }
@@ -324,12 +333,74 @@ public final class Onyx2DRenderer: Renderer {
     public func replacePixels(_ pixels: Data) -> Bool {
         guard pixels.count == surfaces[0].data.count else { return false }
         surfaces[0].data = Array(pixels)
+        changedRows = 0 ..< pixelHeight
         return true
+    }
+
+    /// The rows of the bitmap painted since this was last called, or nil for
+    /// none: what a copy of the bitmap kept elsewhere has to catch up with.
+    public func takeChangedRows() -> Range<Int>? {
+        defer { changedRows = nil }
+        return changedRows
+    }
+
+    /// The bitmap's premultiplied RGBA pixels, in top-to-bottom rows of four
+    /// times its width, to read or change in place. As with
+    /// ``replacePixels(_:)``, they're the base bitmap's while a transparency
+    /// layer is active.
+    public func withUnsafeMutablePixels<T>(_ body: (UnsafeMutableRawBufferPointer) -> T) -> T {
+        surfaces[0].data.withUnsafeMutableBytes { body($0) }
     }
 
     public func makeImage() -> Image? {
         Image(width: pixelWidth, height: pixelHeight, bytesPerRow: pixelWidth * 4,
               data: Data(surfaces[0].data), scale: scale)
+    }
+}
+
+// MARK: - Patterns and Masks
+
+public extension Onyx2DRenderer {
+
+    /// Fills with a pattern in place of the fill color, until the fill color is set again.
+    func setFillPattern(_ pattern: Onyx2DPattern?) {
+        state.fillPattern = pattern
+    }
+
+    /// Strokes with a pattern in place of the stroke color, until the stroke color is set again.
+    func setStrokePattern(_ pattern: Onyx2DPattern?) {
+        state.strokePattern = pattern
+    }
+
+    /// Paints a pattern over everything within the clip, with the alpha, the blend mode and the shadow.
+    func paint(_ pattern: Onyx2DPattern) {
+        let all = CoverageMask(originX: 0, originY: 0, width: pixelWidth, height: pixelHeight,
+                               values: [UInt8](repeating: 255, count: pixelWidth * pixelHeight))
+        paintShadow(of: all)
+        paint(pattern, within: all)
+    }
+
+    /// Clips what's drawn until the graphics state is restored to a mask of
+    /// `width` by `height` bytes, rows from the top, that fills `rect`: a
+    /// byte of 255 lets drawing through, and one of 0 hides it, as does
+    /// everywhere outside the rectangle.
+    func clip(toMask coverage: [UInt8], width: Int, height: Int, in rect: Rect) {
+        guard width > 0, height > 0, coverage.count >= width * height, rect.width != 0, rect.height != 0,
+              let inverse = deviceTransform.invertedIfPossible() else { return }
+        var mask = Onyx2DRasterizer.rasterize([devicePolygon(of: rect)], evenOdd: false,
+                                              antialias: state.antialias, width: pixelWidth, height: pixelHeight)
+        for row in 0 ..< mask.height {
+            for column in 0 ..< mask.width {
+                let index = row * mask.width + column
+                guard mask.values[index] > 0 else { continue }
+                let user = Point(x: Double(mask.originX + column) + 0.5, y: Double(mask.originY + row) + 0.5).applying(inverse)
+                let x = Int(((user.x - rect.origin.x) / rect.width * Double(width)).rounded(.down))
+                let y = Int(((user.y - rect.origin.y) / rect.height * Double(height)).rounded(.down))
+                let value = coverage[min(max(y, 0), height - 1) * width + min(max(x, 0), width - 1)]
+                mask.values[index] = UInt8((UInt16(mask.values[index]) * UInt16(value) + 127) / 255)
+            }
+        }
+        intersectClip(with: mask)
     }
 }
 
@@ -341,6 +412,10 @@ private extension Onyx2DRenderer {
         var ctm: AffineTransform = .identity
         var fillColor: Color = .black
         var strokeColor: Color = .black
+        /// Painted in place of the fill color.
+        var fillPattern: Onyx2DPattern?
+        /// Painted in place of the stroke color.
+        var strokePattern: Onyx2DPattern?
         var strokeStyle = StrokeStyle()
         var alpha: Double = 1
         var blendMode: BlendMode = .normal
@@ -433,19 +508,45 @@ private extension Onyx2DRenderer {
     func paintMask(_ mask: CoverageMask, _ color: (Int, Int) -> PixelColor?) {
         let surface = surface
         let mode = state.blendMode
+        noteChange(of: mask)
         forEachPixel(of: mask) { x, y, coverage in
             guard let source = color(x, y), source.alpha > 0 || mode != .normal else { return }
             surface.composite(source, coverage: coverage, mode: mode, at: (y * pixelWidth + x) * 4)
         }
     }
 
-    func paint(_ polygons: [[Point]], evenOdd: Bool, color: Color) {
+    func paint(_ polygons: [[Point]], evenOdd: Bool, color: Color, pattern: Onyx2DPattern?) {
         let mask = Onyx2DRasterizer.rasterize(polygons, evenOdd: evenOdd, antialias: state.antialias,
                                               width: pixelWidth, height: pixelHeight)
         guard !mask.isEmpty else { return }
         paintShadow(of: mask)
-        let source = PixelColor(color, opacity: state.alpha)
-        paintMask(mask) { _, _ in source }
+        if let pattern {
+            paint(pattern, within: mask)
+        } else {
+            let source = PixelColor(color, opacity: state.alpha)
+            paintMask(mask) { _, _ in source }
+        }
+    }
+
+    /// Paints what the mask covers with a pattern.
+    func paint(_ pattern: Onyx2DPattern, within mask: CoverageMask) {
+        let opacity = Float(state.alpha), scale = self.scale
+        let smooth = state.interpolation != .none
+        paintMask(mask) { x, y in
+            pattern.color(at: Point(x: (Double(x) + 0.5) / scale, y: (Double(y) + 0.5) / scale), smooth: smooth).scaled(by: opacity)
+        }
+    }
+
+    /// Remembers that the rows a mask covers are about to be painted.
+    func noteChange(of mask: CoverageMask) {
+        guard !mask.isEmpty else { return }
+        noteChange(rows: mask.originY ..< mask.originY + mask.height)
+    }
+
+    /// Only the bitmap's own rows count, not a transparency layer's.
+    func noteChange(rows: Range<Int>) {
+        guard surfaces.count == 1, !rows.isEmpty else { return }
+        changedRows = changedRows.map { min($0.lowerBound, rows.lowerBound) ..< max($0.upperBound, rows.upperBound) } ?? rows
     }
 
     /// The shadow what the mask covers casts, drawn first.
