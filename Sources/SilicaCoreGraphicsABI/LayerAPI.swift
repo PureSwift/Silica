@@ -9,7 +9,7 @@
 // Apple's CoreGraphics is loaded with Foundation on Darwin, and clashes with
 // these headers: libCoreGraphics is for other platforms. Layers draw as
 // contexts do.
-#if !canImport(Darwin) && (((!SWIFT_PACKAGE || Cairo) && canImport(Cairo)) || (SWIFT_PACKAGE && Onyx2D))
+#if !canImport(Darwin) && (((!SWIFT_PACKAGE || CoreGraphicsCairo) && canImport(Cairo)) || (SWIFT_PACKAGE && Onyx2D))
 
 import CSilicaCoreGraphics
 import Silica
