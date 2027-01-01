@@ -146,7 +146,8 @@ let package = Package(
             dependencies: [
                 "Silica",
                 "CSilicaCoreGraphics",
-                // contexts draw with Cairo
+                // contexts draw with Cairo where it's enabled, and with Onyx2D elsewhere
+                .target(name: "SilicaOnyx2D", condition: .when(traits: ["Onyx2D"])),
                 .target(name: "SilicaCairo", condition: .when(platforms: [.linux], traits: ["Cairo"])),
                 .product(
                     name: "Cairo",

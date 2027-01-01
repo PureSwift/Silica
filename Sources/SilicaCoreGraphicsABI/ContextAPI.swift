@@ -8,13 +8,18 @@
 
 // Apple's CoreGraphics is loaded with Foundation on Darwin, and clashes with
 // these headers: libCoreGraphics is for other platforms. Contexts draw with
-// Silica's Cairo renderer.
-#if !canImport(Darwin) && (!SWIFT_PACKAGE || Cairo) && canImport(Cairo)
+// Silica's Cairo renderer where there is Cairo, and its Onyx2D one elsewhere
+// (CairoDrawing.swift and Onyx2DDrawing.swift).
+#if !canImport(Darwin) && (((!SWIFT_PACKAGE || Cairo) && canImport(Cairo)) || (SWIFT_PACKAGE && Onyx2D))
 
-import Cairo
 import CSilicaCoreGraphics
 import Silica
-import SilicaCairo
+
+#if canImport(FoundationEssentials)
+import struct FoundationEssentials.Data
+#else
+import struct Foundation.Data
+#endif
 
 #if canImport(Glibc)
 import Glibc
@@ -28,13 +33,14 @@ import Android
 
 // MARK: - Bitmap Memory
 
-/// A bitmap context's memory, and the Cairo surface drawn into it.
+/// A bitmap context's memory, and the surface drawn into it.
 ///
-/// Memory already in Cairo's layout is drawn into directly. Any other format
-/// is kept in step with a surface of Cairo's own: before each painting, the
-/// rows of memory the program has changed since the last are copied into the
-/// surface; after it, the surface is copied back. A copy of the memory as it
-/// last was in step tells which rows the program changed.
+/// Memory already in the renderer's own layout is drawn into directly, where
+/// the renderer can. Any other is kept in step with a surface of the
+/// renderer's: before each painting, the rows of memory the program has
+/// changed since the last are copied into the surface; after it, the rows
+/// painted are copied back. A copy of the memory as it last was in step tells
+/// which rows the program changed.
 internal final class BitmapStorage {
 
     let width: Int
@@ -42,27 +48,12 @@ internal final class BitmapStorage {
     let bytesPerRow: Int
     let format: PixelFormat
     let data: UnsafeMutableRawPointer
-    let surface: Cairo.Surface.Image
-    let renderer: CairoRenderer
-    let isDirect: Bool
+    let surface: DrawingSurface
     private var mirror: [UInt8]
     private let onRelease: () -> Void
 
     init?(width: Int, height: Int, bytesPerRow: Int, format: PixelFormat, data: UnsafeMutableRawPointer, onRelease: @escaping () -> Void) {
-        let direct = format.isCairoNative && bytesPerRow == width * 4
-        let surface: Cairo.Surface.Image
-        do {
-            if direct {
-                surface = try Cairo.Surface.Image(mutableBytes: data.assumingMemoryBound(to: UInt8.self),
-                                                  format: format.alpha == .skip ? .rgb24 : .argb32,
-                                                  width: width, height: height, stride: bytesPerRow)
-            } else {
-                surface = try Cairo.Surface.Image(format: .argb32, width: width, height: height)
-            }
-        } catch {
-            return nil
-        }
-        guard let renderer = try? CairoRenderer(surface: surface, size: Silica.Size(width: Double(width), height: Double(height)))
+        guard let surface = DrawingSurface(width: width, height: height, bytesPerRow: bytesPerRow, format: format, data: data)
             else { return nil }
         self.width = width
         self.height = height
@@ -70,11 +61,9 @@ internal final class BitmapStorage {
         self.format = format
         self.data = data
         self.surface = surface
-        self.renderer = renderer
-        self.isDirect = direct
         self.onRelease = onRelease
         self.mirror = []
-        if direct == false {
+        if isDirect == false {
             // the memory's contents start the surface
             mirror = [UInt8](repeating: 0, count: bytesPerRow * height)
             pull(all: true)
@@ -85,29 +74,28 @@ internal final class BitmapStorage {
         onRelease()
     }
 
+    var renderer: BitmapRenderer { surface.renderer }
+
+    var isDirect: Bool { surface.isDirect }
+
     /// Copies the rows of memory the program changed into the surface.
     func pull(all: Bool = false) {
         guard isDirect == false else { return }
-        surface.flush()
-        let stride = surface.stride
         let changed = mirror.withUnsafeBytes { mirror in
             (0 ..< height).filter { row in
                 all || memcmp(data + row * bytesPerRow, mirror.baseAddress! + row * bytesPerRow, width * format.bytesPerPixel) != 0
             }
         }
         guard changed.isEmpty == false else { return }
-        _ = surface.withUnsafeMutableBytes { pixels in
+        surface.withPixels(changing: true) { pixels, stride in
             for row in changed {
                 let source = data + row * bytesPerRow
-                let target = UnsafeMutableRawPointer(pixels + row * stride)
+                let target = pixels + row * stride
                 for x in 0 ..< width {
-                    let (r, g, b, a) = format.read(source + x * format.bytesPerPixel)
-                    let word = UInt32(a) << 24 | UInt32(r) << 16 | UInt32(g) << 8 | UInt32(b)
-                    target.storeBytes(of: word, toByteOffset: x * 4, as: UInt32.self)
+                    DrawingSurface.store(format.read(source + x * format.bytesPerPixel), to: target + x * 4)
                 }
             }
         }
-        surface.markDirty()
         mirror.withUnsafeMutableBytes { mirror in
             for row in changed {
                 memcpy(mirror.baseAddress! + row * bytesPerRow, data + row * bytesPerRow, width * format.bytesPerPixel)
@@ -115,34 +103,51 @@ internal final class BitmapStorage {
         }
     }
 
-    /// Copies the surface back into memory.
+    /// Copies what was painted back into memory.
     func push() {
-        guard isDirect == false else { return }
-        surface.flush()
-        let stride = surface.stride
-        _ = surface.withUnsafeMutableBytes { pixels in
-            for row in 0 ..< height {
+        guard isDirect == false, let painted = surface.takePaintedRows(), painted.isEmpty == false else { return }
+        surface.withPixels(changing: false) { pixels, stride in
+            for row in painted {
                 let source = UnsafeRawPointer(pixels + row * stride)
                 let target = data + row * bytesPerRow
                 for x in 0 ..< width {
-                    let word = source.load(fromByteOffset: x * 4, as: UInt32.self)
-                    format.write((UInt8(truncatingIfNeeded: word >> 16), UInt8(truncatingIfNeeded: word >> 8),
-                                  UInt8(truncatingIfNeeded: word), UInt8(truncatingIfNeeded: word >> 24)),
-                                 to: target + x * format.bytesPerPixel)
+                    format.write(DrawingSurface.load(source + x * 4), to: target + x * format.bytesPerPixel)
                 }
             }
         }
         mirror.withUnsafeMutableBytes { mirror in
-            memcpy(mirror.baseAddress!, data, bytesPerRow * height)
+            let start = painted.lowerBound * bytesPerRow
+            memcpy(mirror.baseAddress! + start, data + start, painted.count * bytesPerRow)
         }
+    }
+
+    /// Finishes drawing into the memory.
+    func flush() {
+        if isDirect { surface.flush() }
     }
 
     /// The memory as it is now.
     func snapshot() -> [UInt8] {
-        if isDirect {
-            surface.flush()
-        }
+        flush()
         return [UInt8](UnsafeRawBufferPointer(start: data, count: bytesPerRow * height))
+    }
+
+    /// The pixels as an image: premultiplied RGBA, each component times the alpha.
+    func image(alpha: Double = 1) -> Silica.Image {
+        flush()
+        var pixels = [UInt8](repeating: 0, count: width * height * 4)
+        let scale = max(alpha, 0)
+        func faded(_ component: UInt8) -> UInt8 {
+            scale < 1 ? UInt8(min(Double(component) * scale, 255).rounded()) : component
+        }
+        for y in 0 ..< height {
+            for x in 0 ..< width {
+                let (r, g, b, a) = format.read(data + y * bytesPerRow + x * format.bytesPerPixel)
+                let offset = (y * width + x) * 4
+                pixels[offset] = faded(r); pixels[offset + 1] = faded(g); pixels[offset + 2] = faded(b); pixels[offset + 3] = faded(a)
+            }
+        }
+        return Silica.Image(width: width, height: height, data: Data(pixels))
     }
 }
 
@@ -152,7 +157,7 @@ internal final class SyncedRenderer: Renderer {
 
     let storage: BitmapStorage
 
-    var base: CairoRenderer { storage.renderer }
+    var base: BitmapRenderer { storage.renderer }
 
     init(_ storage: BitmapStorage) {
         self.storage = storage
@@ -169,7 +174,7 @@ internal final class SyncedRenderer: Renderer {
 
     private func paint(_ color: Silica.Color) -> Silica.Color {
         guard isGray else { return color }
-        // a whole byte's level, which Cairo stores exactly
+        // a whole byte's level, which the surface stores exactly
         let level = (grayLevel(red: color.red, green: color.green, blue: color.blue) * 255).rounded() / 255
         return Silica.Color(white: level, alpha: color.alpha)
     }
@@ -577,12 +582,12 @@ extension ContextObject {
     func clip(toMask mask: ImageObject, in rect: Silica.Rect) {
         context.clip(to: rect)
         let rect = rect.standardized
-        guard rect.width > 0, rect.height > 0, let surface = mask.maskSurface() else { return }
+        guard rect.width > 0, rect.height > 0 else { return }
         // the mask draws upright when y points down, as an image does
         let flip = Silica.AffineTransform(a: 1, b: 0, c: 0, d: -1, tx: 0, ty: rect.minY + rect.maxY)
         let renderer = bitmap.renderer
         renderer.concatenate(flip)
-        renderer.clip(toMask: surface, width: mask.width, height: mask.height, in: rect)
+        renderer.clip(toCoverageOf: mask, in: rect)
         renderer.concatenate(flip)
     }
 }
@@ -824,7 +829,7 @@ private func glyphs(_ glyphs: UnsafePointer<CGGlyph>?, _ count: Int) -> [Glyph] 
 @c @implementation public func CGContextSelectFont(_ c: SilicaCGContextRef?, _ name: UnsafePointer<CChar>?, _ size: NativeCGFloat,
                                                    _ textEncoding: CGTextEncoding) {
     guard let target = contextObject(c), let name else { return }
-    registerCairoBackend()
+    registerDefaultBackend()
     guard let font = Silica.Font(name: String(cString: name), size: Double(size)) else { return }
     target.state.fontSize = Double(size)
     target.context.font = font
@@ -973,7 +978,7 @@ private func bitmap(_ c: SilicaCGContextRef?) -> BitmapStorage? {
 
 @c @implementation public func CGBitmapContextGetData(_ context: SilicaCGContextRef?) -> UnsafeMutableRawPointer? {
     guard let storage = bitmap(context) else { return nil }
-    if storage.isDirect { storage.surface.flush() }
+    storage.flush()
     return storage.data
 }
 

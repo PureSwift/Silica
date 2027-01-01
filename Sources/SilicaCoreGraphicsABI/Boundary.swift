@@ -73,8 +73,7 @@ public enum CoreGraphicsObjects {
         case is PatternObject: return .pattern
         case is FunctionObject: return .function
         case is ShadingObject: return .shading
-        #if (!SWIFT_PACKAGE || Cairo) && canImport(Cairo)
-        // contexts draw with Cairo, where there is Cairo
+        #if ((!SWIFT_PACKAGE || Cairo) && canImport(Cairo)) || (SWIFT_PACKAGE && Onyx2D)
         case is ContextObject: return .context
         case is FontObject: return .font
         case is LayerObject: return .layer

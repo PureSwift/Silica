@@ -17,10 +17,6 @@ import struct FoundationEssentials.Data
 #else
 import struct Foundation.Data
 #endif
-#if (!SWIFT_PACKAGE || Cairo) && canImport(Cairo)
-import Cairo
-import CCairo
-#endif
 
 #if canImport(Glibc)
 import Glibc
@@ -122,15 +118,6 @@ internal struct PixelFormat: Equatable {
 
     var alphaInfo: UInt32 { bitmapInfo & 0x1F }
 
-    /// Whether this is Cairo's own layout: premultiplied (or skipped) alpha
-    /// and color in a 32-bit word of the host's byte order, 0xAARRGGBB.
-    var isCairoNative: Bool {
-        guard alpha == .premultiplied || alpha == .skip,
-              case let .rgb(red, green, blue, alpha?) = layout else { return false }
-        let native = 1.littleEndian == 1 ? (red: 2, green: 1, blue: 0, alpha: 3) : (red: 1, green: 2, blue: 3, alpha: 0)
-        return red == native.red && green == native.green && blue == native.blue && alpha == native.alpha
-    }
-
     /// A pixel as premultiplied red, green, blue and alpha.
     func read(_ pixel: UnsafeRawPointer) -> (UInt8, UInt8, UInt8, UInt8) {
         let bytes = pixel.assumingMemoryBound(to: UInt8.self)
@@ -194,7 +181,7 @@ private func premultiply(_ component: UInt8, _ alpha: UInt8) -> UInt8 {
     UInt8((Int(component) * Int(alpha) + 127) / 255)
 }
 
-private func unpremultiply(_ component: UInt8, _ alpha: UInt8) -> UInt8 {
+internal func unpremultiply(_ component: UInt8, _ alpha: UInt8) -> UInt8 {
     guard alpha > 0 else { return 0 }
     return UInt8(min(255, (Int(component) * 255 + Int(alpha) / 2) / Int(alpha)))
 }
@@ -354,24 +341,6 @@ internal final class ImageObject {
         }
         return Silica.Image(width: width, height: height, data: Data(pixels))
     }()
-
-    #if (!SWIFT_PACKAGE || Cairo) && canImport(Cairo)
-    /// The coverage as a Cairo alpha surface, to clip to.
-    func maskSurface() -> Cairo.Surface.Image? {
-        guard let surface = try? Cairo.Surface.Image(format: .a8, width: width, height: height) else { return nil }
-        let stride = surface.stride
-        let coverage = self.coverage
-        _ = surface.withUnsafeMutableBytes { pixels in
-            for y in 0 ..< height {
-                for x in 0 ..< width {
-                    pixels[y * stride + x] = coverage[y * width + x]
-                }
-            }
-        }
-        surface.markDirty()
-        return surface
-    }
-    #endif
 }
 
 @c @implementation public func CGImageGetTypeID() -> UInt {
@@ -570,72 +539,21 @@ internal final class ImageObject {
 
 // MARK: - PNG
 
-// Cairo reads PNGs, where there is Cairo.
-#if (!SWIFT_PACKAGE || Cairo) && canImport(Cairo)
-
-/// The bytes a PNG is read from, as Cairo reads them.
-private final class PNGReader {
-
-    let bytes: [UInt8]
-    var offset = 0
-
-    init(bytes: [UInt8]) {
-        self.bytes = bytes
-    }
-}
+// The backend contexts draw with reads PNGs.
+#if ((!SWIFT_PACKAGE || Cairo) && canImport(Cairo)) || (SWIFT_PACKAGE && Onyx2D)
 
 /// A PNG's image: RGBA, its alpha not premultiplied, or RGB with a skipped
-/// byte where it's opaque, as Cairo decodes it.
+/// byte where it's opaque, as the backend decodes it.
 @c @implementation public func CGImageCreateWithPNGDataProvider(_ source: SilicaCGDataProviderRef?, _ decode: UnsafePointer<NativeCGFloat>?,
                                                                 _ shouldInterpolate: Bool,
                                                                 _ intent: CGColorRenderingIntent) -> SilicaCGImageRef? {
-    guard let provider = object(source, as: DataProviderObject.self) else { return nil }
-    let reader = PNGReader(bytes: provider.bytes)
-    let surface = withExtendedLifetime(reader) {
-        cairo_image_surface_create_from_png_stream({ closure, data, length in
-            let reader = Unmanaged<PNGReader>.fromOpaque(closure!).takeUnretainedValue()
-            let count = Int(length)
-            guard let data, reader.offset + count <= reader.bytes.count else { return CAIRO_STATUS_READ_ERROR }
-            reader.bytes.withUnsafeBufferPointer { bytes in
-                data.update(from: bytes.baseAddress! + reader.offset, count: count)
-            }
-            reader.offset += count
-            return CAIRO_STATUS_SUCCESS
-        }, Unmanaged.passUnretained(reader).toOpaque())
-    }
-    guard let surface else { return nil }
-    defer { cairo_surface_destroy(surface) }
-    let cairoFormat = cairo_image_surface_get_format(surface)
-    guard cairo_surface_status(surface) == CAIRO_STATUS_SUCCESS,
-          cairoFormat == CAIRO_FORMAT_ARGB32 || cairoFormat == CAIRO_FORMAT_RGB24 else { return nil }
-    cairo_surface_flush(surface)
-    let width = Int(cairo_image_surface_get_width(surface)), height = Int(cairo_image_surface_get_height(surface))
-    let stride = Int(cairo_image_surface_get_stride(surface))
-    guard width > 0, height > 0, let pixels = cairo_image_surface_get_data(surface) else { return nil }
-    let opaque = cairoFormat == CAIRO_FORMAT_RGB24
-    let bitmapInfo = opaque ? CGBitmapInfo(kCGImageAlphaNoneSkipLast) : CGBitmapInfo(kCGImageAlphaLast)
+    guard let provider = object(source, as: DataProviderObject.self), let image = decodePNG(provider.bytes) else { return nil }
+    let bitmapInfo = image.isOpaque ? CGBitmapInfo(kCGImageAlphaNoneSkipLast) : CGBitmapInfo(kCGImageAlphaLast)
     guard let format = PixelFormat(bitsPerComponent: 8, bitsPerPixel: 32, model: .rgb, bitmapInfo: bitmapInfo) else { return nil }
-    var data = [UInt8](repeating: 0, count: width * height * 4)
-    for y in 0 ..< height {
-        let row = UnsafeRawPointer(pixels + y * stride)
-        for x in 0 ..< width {
-            let word = row.load(fromByteOffset: x * 4, as: UInt32.self)
-            let alpha = opaque ? 255 : UInt8(truncatingIfNeeded: word >> 24)
-            let offset = (y * width + x) * 4
-            data[offset] = UInt8(truncatingIfNeeded: word >> 16)
-            data[offset + 1] = UInt8(truncatingIfNeeded: word >> 8)
-            data[offset + 2] = UInt8(truncatingIfNeeded: word)
-            data[offset + 3] = alpha
-            if opaque == false {
-                for component in offset ..< offset + 3 {
-                    data[component] = unpremultiply(data[component], alpha)
-                }
-            }
-        }
-    }
-    return makeReference(ImageObject(width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4, format: format,
-                                     space: ColorSpaceObject.deviceRGB, data: data, shouldInterpolate: shouldInterpolate,
-                                     renderingIntent: intent, decode: decode.map { decode in (0 ..< 6).map { Double(decode[$0]) } }))
+    return makeReference(ImageObject(width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: image.width * 4,
+                                     format: format, space: ColorSpaceObject.deviceRGB, data: image.data,
+                                     shouldInterpolate: shouldInterpolate, renderingIntent: intent,
+                                     decode: decode.map { decode in (0 ..< 6).map { Double(decode[$0]) } }))
 }
 
 #endif

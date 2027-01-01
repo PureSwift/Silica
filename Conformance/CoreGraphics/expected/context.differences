@@ -7,6 +7,11 @@
 image top left: 249 5 0 255
 image bottom left: 13 5 247 255
 image bottom right: 247 255 247 255
+# The same filter drawn by Onyx2D, which blends by the exact distance where
+# Cairo rounds it: a fortieth of the next pixel here, 6 of 255.
+image top left: 249 6 0 255
+image bottom left: 12 6 249 255
+image bottom right: 249 255 249 255
 #
 # A color made with CGColorCreateGenericRGB: Apple converts it from the
 # Generic RGB space to the context's, which moves pure blue toward green.

@@ -180,8 +180,7 @@ private func makeShading(_ space: SilicaCGColorSpaceRef?, _ function: SilicaCGFu
     release(shading)
 }
 
-// Contexts draw with Cairo, where there is Cairo.
-#if (!SWIFT_PACKAGE || Cairo) && canImport(Cairo)
+#if ((!SWIFT_PACKAGE || Cairo) && canImport(Cairo)) || (SWIFT_PACKAGE && Onyx2D)
 
 @c @implementation public func CGContextDrawShading(_ c: SilicaCGContextRef?, _ shading: SilicaCGShadingRef?) {
     guard let target = contextObject(c), let shading = object(shading, as: ShadingObject.self) else { return }

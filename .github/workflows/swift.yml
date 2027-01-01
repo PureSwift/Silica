@@ -50,6 +50,9 @@ jobs:
       run: swift build -c release
     - name: Test (Debug)
       run: swift test -c debug
+    - name: Check the CoreGraphics C API drawn by Onyx2D against Apple's
+      # CMake's libCoreGraphics, drawn by Cairo, is checked below
+      run: CC=clang Scripts/CoreGraphics/conformance.sh check "$(swift build -c debug --show-bin-path)" SilicaCoreGraphicsABI
 
   cmake-macos:
     name: CMake (macOS)

@@ -183,6 +183,91 @@ final class Onyx2DTests: XCTestCase {
         XCTAssertEqual(try pixel(shadowed, 30, 30)[3], 0)
     }
 
+    /// A tile a pixel red and a pixel blue, repeated, is where its transform puts it whatever the context's is.
+    func testPatterns() throws {
+        let renderer = try XCTUnwrap(Onyx2DRenderer(size: Size(width: 8, height: 4), scale: 1))
+        let tile = Image(width: 2, height: 1, data: Data([255, 0, 0, 255, 0, 0, 255, 255]))
+        let pattern = try XCTUnwrap(Onyx2DPattern(tile, tileToBase: AffineTransform(translationX: 1, y: 0)))
+        let c = GraphicsContext(renderer)
+        c.translateBy(x: 0, y: 1)
+        renderer.setFillPattern(pattern)
+        c.fill(Rect(x: 0, y: 0, width: 8, height: 1))
+        XCTAssertEqual(try pixel(c, 0, 1), [0, 0, 255, 255])
+        XCTAssertEqual(try pixel(c, 1, 1), [255, 0, 0, 255])
+        XCTAssertEqual(try pixel(c, 4, 1), [0, 0, 255, 255])
+        XCTAssertEqual(try pixel(c, 1, 0), [0, 0, 0, 0])
+        // A color takes the pattern's place.
+        renderer.setFillColor(.black)
+        c.fill(Rect(x: 0, y: 0, width: 8, height: 1))
+        XCTAssertEqual(try pixel(c, 1, 1), [0, 0, 0, 255])
+        // All over, within the clip.
+        c.clip(to: Path(Rect(x: 0, y: 1, width: 2, height: 1)))
+        renderer.paint(pattern)
+        XCTAssertEqual(try pixel(c, 1, 2), [255, 0, 0, 255])
+        XCTAssertEqual(try pixel(c, 2, 2), [0, 0, 0, 0])
+        XCTAssertNil(Onyx2DPattern(tile, tileToBase: AffineTransform(scaleX: 0, y: 1)))
+    }
+
+    /// A mask lets through what its bytes say, and nothing outside its rectangle.
+    func testClipToMask() throws {
+        let renderer = try XCTUnwrap(Onyx2DRenderer(size: Size(width: 6, height: 4), scale: 1))
+        let c = GraphicsContext(renderer)
+        renderer.saveState()
+        renderer.clip(toMask: [255, 0, 128, 255], width: 2, height: 2, in: Rect(x: 0, y: 0, width: 4, height: 4))
+        renderer.setFillColor(.black)
+        renderer.fill(Path(Rect(x: 0, y: 0, width: 6, height: 4)), rule: .winding)
+        XCTAssertEqual(try pixel(c, 1, 1)[3], 255)
+        XCTAssertEqual(try pixel(c, 2, 1)[3], 0)
+        XCTAssertEqual(try pixel(c, 1, 2)[3], 128)
+        XCTAssertEqual(try pixel(c, 3, 3)[3], 255)
+        XCTAssertEqual(try pixel(c, 5, 3)[3], 0)
+        renderer.restoreState()
+        renderer.fill(Path(Rect(x: 5, y: 3, width: 1, height: 1)), rule: .winding)
+        XCTAssertEqual(try pixel(c, 5, 3)[3], 255)
+    }
+
+    /// The renderer says which rows were painted, and its pixels can be changed in place.
+    func testChangedRows() throws {
+        let renderer = try XCTUnwrap(Onyx2DRenderer(size: Size(width: 4, height: 8), scale: 1))
+        XCTAssertNil(renderer.takeChangedRows())
+        renderer.fill(Path(Rect(x: 0, y: 2, width: 4, height: 1)), rule: .winding)
+        renderer.fill(Path(Rect(x: 0, y: 4, width: 4, height: 1)), rule: .winding)
+        // All the rows painted, and maybe one beside them the painting just reaches.
+        let rows = try XCTUnwrap(renderer.takeChangedRows())
+        XCTAssertEqual(rows.clamped(to: 2 ..< 5), 2 ..< 5)
+        XCTAssertEqual(rows.clamped(to: 1 ..< 6), rows)
+        XCTAssertNil(renderer.takeChangedRows())
+        renderer.withUnsafeMutablePixels { $0[0] = 9; $0[3] = 9 }
+        XCTAssertNil(renderer.takeChangedRows())
+        XCTAssertEqual(renderer.makeImage()?.data.first, 9)
+        // A transparency layer's painting reaches the bitmap as the layer ends.
+        renderer.beginTransparencyLayer(in: nil)
+        renderer.fill(Path(Rect(x: 0, y: 0, width: 4, height: 1)), rule: .winding)
+        XCTAssertNil(renderer.takeChangedRows())
+        renderer.endTransparencyLayer()
+        XCTAssertNotNil(renderer.takeChangedRows())
+    }
+
+    /// Names, boxes and tables of the font the C API's conformance programs use.
+    func testFontTables() throws {
+        let fonts = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Conformance/CoreGraphics/fonts")
+        let file = try XCTUnwrap(FileManager.default.contentsOfDirectory(atPath: fonts.path).first { $0.hasSuffix(".ttf") })
+        let face = try XCTUnwrap(Onyx2DBackend.fontFace(file: fonts.appendingPathComponent(file).path, index: 0) as? Onyx2DFontFace)
+        let letter = face.glyph(for: "A")
+        XCTAssertEqual(face.glyphName(of: letter), "A")
+        XCTAssertEqual(face.glyph(named: "A"), letter)
+        XCTAssertEqual(face.glyph(named: "no such glyph"), 0)
+        XCTAssertNil(face.glyphName(of: .max))
+        let box = face.boundingBox(of: letter)
+        XCTAssertGreaterThan(box.height, 0)
+        XCTAssertGreaterThanOrEqual(face.boundingBox.height, box.height)
+        XCTAssertEqual(face.boundingBox(of: face.glyph(for: " ")), .zero)
+        XCTAssertGreaterThan(face.capitalTop, face.smallTop)
+        XCTAssertEqual(face.table(0x6865_6164)?.count, 54) // 'head'
+        XCTAssertNil(face.table(0))
+    }
+
     func testPNGRoundTrip() throws {
         let c = try context(16, 16)
         c.fillColor = Color(red: 0.2, green: 0.4, blue: 0.9)
