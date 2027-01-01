@@ -36,10 +36,17 @@ public final class Onyx2DFontFace: FontFace {
 
     public let xHeight: Double
 
+    /// The font file, and where the face's tables lie in it.
+    let bytes: [UInt8]
+
+    let tables: [UInt32: Range<Int>]
+
     /// The face at `index` of font file bytes, or nil if they aren't a font.
     public init?(bytes: [UInt8], index: Int = 0) {
         guard let font = try? SfntFont(bytes: bytes, index: index) else { return nil }
         self.font = font
+        self.bytes = bytes
+        self.tables = Self.tables(of: bytes, index: index)
         let em = Double(font.unitsPerEm)
         self.unitsPerEm = font.unitsPerEm
         self.ascent = Double(font.ascent) / em
