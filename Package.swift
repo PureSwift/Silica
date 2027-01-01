@@ -56,6 +56,9 @@ let package = Package(
         .trait(name: "Onyx2D"),
         // Builds SilicaCairo's renderer, with the Cairo and FontConfig packages.
         .trait(name: "Cairo"),
+        // Draws the CoreGraphics C API (SilicaCoreGraphicsABI) with Cairo on Linux, instead of Onyx2D.
+        // Apart from `Cairo`, which another package of a program may enable for SilicaCairo alone.
+        .trait(name: "CoreGraphicsCairo", enabledTraits: ["Cairo"]),
         // Builds SilicaWeb's renderer, with JavaScriptKit.
         .trait(name: "Web"),
         .trait(name: "Quartz"),
@@ -146,13 +149,13 @@ let package = Package(
             dependencies: [
                 "Silica",
                 "CSilicaCoreGraphics",
-                // contexts draw with Cairo where it's enabled, and with Onyx2D elsewhere
+                // contexts draw with Cairo where it's asked for, and with Onyx2D elsewhere
                 .target(name: "SilicaOnyx2D", condition: .when(traits: ["Onyx2D"])),
-                .target(name: "SilicaCairo", condition: .when(platforms: [.linux], traits: ["Cairo"])),
+                .target(name: "SilicaCairo", condition: .when(platforms: [.linux], traits: ["CoreGraphicsCairo"])),
                 .product(
                     name: "Cairo",
                     package: "Cairo",
-                    condition: .when(platforms: [.linux], traits: ["Cairo"])
+                    condition: .when(platforms: [.linux], traits: ["CoreGraphicsCairo"])
                 )
             ],
             exclude: ["CMakeLists.txt"]

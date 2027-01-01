@@ -76,7 +76,7 @@ internal final class PatternObject {
 }
 
 // Patterns paint where contexts draw.
-#if ((!SWIFT_PACKAGE || Cairo) && canImport(Cairo)) || (SWIFT_PACKAGE && Onyx2D)
+#if ((!SWIFT_PACKAGE || CoreGraphicsCairo) && canImport(Cairo)) || (SWIFT_PACKAGE && Onyx2D)
 
 // MARK: - Tiles
 

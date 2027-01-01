@@ -10,7 +10,7 @@
 // these headers: libCoreGraphics is for other platforms. Contexts draw with
 // Silica's Cairo renderer where there is Cairo, and its Onyx2D one elsewhere
 // (CairoDrawing.swift and Onyx2DDrawing.swift).
-#if !canImport(Darwin) && (((!SWIFT_PACKAGE || Cairo) && canImport(Cairo)) || (SWIFT_PACKAGE && Onyx2D))
+#if !canImport(Darwin) && (((!SWIFT_PACKAGE || CoreGraphicsCairo) && canImport(Cairo)) || (SWIFT_PACKAGE && Onyx2D))
 
 import CSilicaCoreGraphics
 import Silica
