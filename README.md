@@ -67,7 +67,9 @@ An image draws upright, filling its rectangle as SwiftUI draws it. Arcs keep Cor
 
 ## Package Traits
 
-The `Cairo` and `Quartz` traits are enabled by default. Enable `Web` for the WebAssembly renderer or `Nintendo3DS` for the software renderer. To keep the defaults when opting in, for example, pass `traits: [.defaults, "Web"]` to the package dependency.
+The `Onyx2D` trait is enabled by default. Enable `Cairo` or `Quartz` for those renderers, `Web` for the WebAssembly renderer or `Nintendo3DS` for the software renderer. To keep the default when opting in, for example, pass `traits: [.defaults, "Web"]` to the package dependency.
+
+The CoreGraphics C API of the package (`SilicaCoreGraphicsABI`) draws with Onyx2D. The `CoreGraphicsCairo` trait, which enables `Cairo`, has it draw with Cairo on Linux instead. `Cairo` alone doesn't: traits are shared by every package of a program, so another package that enables it for `SilicaCairo` would otherwise change what the C API draws with, and what it needs installed.
 
 A package that needs only the `Silica` module can disable all backend traits with an empty set. SwiftPM then skips the Cairo, FontConfig and JavaScriptKit dependencies:
 
