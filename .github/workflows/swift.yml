@@ -7,7 +7,7 @@ jobs:
     runs-on: macos-latest
     steps:
     - name: Checkout
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
     - name: Setup Swift
       uses: SwiftyLab/setup-swift@latest
       with:
@@ -35,7 +35,7 @@ jobs:
     container: ${{ matrix.container }}
     steps:
     - name: Checkout
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
     - name: Swift Version
       run: swift --version
     - name: Install dependencies
@@ -59,7 +59,7 @@ jobs:
     runs-on: macos-latest
     steps:
     - name: Checkout
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
     - name: Setup Swift
       uses: SwiftyLab/setup-swift@latest
       with:
@@ -82,7 +82,7 @@ jobs:
     container: swift:6.4.2-trixie
     steps:
     - name: Checkout
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
     - name: Install dependencies
       run: |
         apt-get update
@@ -122,7 +122,7 @@ jobs:
         swift-sdk: ['swift-6.4.2-RELEASE_wasm', 'swift-6.4.2-RELEASE_wasm-embedded']
     steps:
     - name: Checkout
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
     - name: Swift Version
       run: swift --version
     - name: Install Swift SDK for WebAssembly
