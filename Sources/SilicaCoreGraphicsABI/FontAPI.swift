@@ -9,7 +9,7 @@
 // Apple's CoreGraphics is loaded with Foundation on Darwin, and clashes with
 // these headers: libCoreGraphics is for other platforms. Fonts are FreeType's,
 // through Silica's Cairo backend, or read by its Onyx2D one.
-#if !canImport(Darwin) && (((!SWIFT_PACKAGE || Cairo) && canImport(Cairo)) || (SWIFT_PACKAGE && Onyx2D))
+#if !canImport(Darwin) && (((!SWIFT_PACKAGE || CoreGraphicsCairo) && canImport(Cairo)) || (SWIFT_PACKAGE && Onyx2D))
 
 import CSilicaCoreGraphics
 import Silica
