@@ -8,7 +8,7 @@
 
 // What contexts draw with where there isn't Cairo: Silica's Onyx2D renderer,
 // which is all Swift. CairoDrawing.swift has the same for where there is.
-#if !canImport(Darwin) && SWIFT_PACKAGE && Onyx2D && !(Cairo && canImport(Cairo))
+#if !canImport(Darwin) && SWIFT_PACKAGE && Onyx2D && !(CoreGraphicsCairo && canImport(Cairo))
 
 import CSilicaCoreGraphics
 import Silica
