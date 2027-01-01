@@ -7,18 +7,17 @@
 //
 
 // Apple's CoreGraphics is loaded with Foundation on Darwin, and clashes with
-// these headers: libCoreGraphics is for other platforms. Layers draw with
-// Silica's Cairo renderer, as contexts do.
-#if !canImport(Darwin) && (!SWIFT_PACKAGE || Cairo) && canImport(Cairo)
+// these headers: libCoreGraphics is for other platforms. Layers draw as
+// contexts do.
+#if !canImport(Darwin) && (((!SWIFT_PACKAGE || Cairo) && canImport(Cairo)) || (SWIFT_PACKAGE && Onyx2D))
 
 import CSilicaCoreGraphics
 import Silica
-import SilicaCairo
 
 // The functions of CGLayer.h.
 
-/// What a `CGLayerRef` points to: a bitmap context of its own, in Cairo's
-/// layout, drawn into once and composited from its surface.
+/// What a `CGLayerRef` points to: a bitmap context of its own, in the
+/// renderer's layout, drawn into once and composited from its surface.
 internal final class LayerObject {
 
     let size: Silica.Size
@@ -46,7 +45,7 @@ internal final class LayerObject {
     guard contextObject(context) != nil, size.width > 0, size.height > 0, size.width.isFinite, size.height.isFinite else { return nil }
     let width = Int(size.width.rounded(.up)), height = Int(size.height.rounded(.up))
     guard let reference = makeBitmapContext(nil, width, height, 8, width * 4, ColorSpaceObject.deviceRGB,
-                                            cairoNativeBitmapInfo, nil) else { return nil }
+                                            nativeBitmapInfo, nil) else { return nil }
     defer { release(reference) }
     return makeReference(LayerObject(size: size.silica, context: reference))
 }
@@ -74,7 +73,7 @@ internal final class LayerObject {
     let rect = rect.silica.standardized
     guard rect.width > 0, rect.height > 0 else { return }
     let storage = layer.contextObject.bitmap
-    storage.surface.flush()
+    storage.flush()
     // the layer's pixels a unit of its size, upright, as an image draws
     let drawn = Silica.Rect(x: rect.minX, y: rect.minY, width: rect.width * Double(storage.width) / layer.size.width,
                             height: rect.height * Double(storage.height) / layer.size.height)
@@ -82,7 +81,7 @@ internal final class LayerObject {
     target.paintDirectly { renderer in
         renderer.saveState()
         renderer.concatenate(flip)
-        renderer.draw(surface: storage.surface, width: storage.width, height: storage.height, in: drawn)
+        renderer.draw(storage, in: drawn)
         renderer.restoreState()
     }
 }
