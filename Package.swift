@@ -25,6 +25,10 @@ let package = Package(
             targets: ["SilicaCairo"]
         ),
         .library(
+            name: "SilicaPDF",
+            targets: ["SilicaPDF"]
+        ),
+        .library(
             name: "SilicaQuartz",
             targets: ["SilicaQuartz"]
         ),
@@ -118,6 +122,11 @@ let package = Package(
             ],
             exclude: ["CMakeLists.txt"]
         ),
+        // Writes PDF documents in pure Swift, with nothing but Silica.
+        .target(
+            name: "SilicaPDF",
+            dependencies: ["Silica"]
+        ),
         .target(
             name: "SilicaQuartz",
             dependencies: ["Silica"],
@@ -172,6 +181,14 @@ let package = Package(
         .testTarget(
             name: "SilicaOnyx2DTests",
             dependencies: [
+                .target(name: "SilicaOnyx2D", condition: .when(traits: ["Onyx2D"])),
+                "SilicaTestSupport"
+            ]
+        ),
+        .testTarget(
+            name: "SilicaPDFTests",
+            dependencies: [
+                "SilicaPDF",
                 .target(name: "SilicaOnyx2D", condition: .when(traits: ["Onyx2D"])),
                 "SilicaTestSupport"
             ]

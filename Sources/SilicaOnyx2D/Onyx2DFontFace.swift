@@ -83,4 +83,22 @@ public final class Onyx2DFontFace: FontFace {
         (try? font.outline(of: glyph)) ?? nil
     }
 }
+
+extension Onyx2DFontFace: OutlinedFontFace {
+
+    public func path(of glyph: Glyph) -> Path? {
+        guard let outline = outline(of: glyph), !outline.isEmpty else { return nil }
+        let em = Double(unitsPerEm)
+        func map(_ p: GlyphOutline.Point) -> Point { Point(x: p.x / em, y: -p.y / em) }
+        return Path(elements: outline.elements.map { element in
+            switch element {
+            case .move(let p): return .move(to: map(p))
+            case .line(let p): return .line(to: map(p))
+            case .quadCurve(let p, let c): return .quadCurve(to: map(p), control: map(c))
+            case .curve(let p, let c1, let c2): return .curve(to: map(p), control1: map(c1), control2: map(c2))
+            case .close: return .closeSubpath
+            }
+        })
+    }
+}
 #endif

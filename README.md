@@ -26,6 +26,7 @@ try context.finish() // writes the PDF
 |----------|---------|----------|------------|
 | Apple platforms | `SilicaQuartz` | `QuartzRenderer` | Apple Core Graphics / Core Text / ImageIO |
 | Linux (and macOS) | `SilicaCairo` | `CairoRenderer` | [Cairo](https://github.com/PureSwift/Cairo) / [FontConfig](https://github.com/PureSwift/FontConfig) / FreeType |
+| Any platform, PDF only | `SilicaPDF` | `PDFRenderer` | none: the document is written in pure Swift |
 | Android | `AndroidSilica`, in [PureSwift/Android](https://github.com/PureSwift/Android) | `AndroidCanvasContext`, until it moves to `Renderer` | `android.graphics.Canvas` (JNI) |
 | Nintendo 3DS (experimental) | `Silica3DS` | `Nintendo3DSRenderer` | Built-in pure-Swift software rasterizer |
 | WebAssembly | `SilicaWeb` | `WebCanvasRenderer` | Web Canvas API (`CanvasRenderingContext2D`) via [JavaScriptKit](https://github.com/swiftwasm/JavaScriptKit), including Embedded Swift |
@@ -43,6 +44,13 @@ The `Silica` module is the API, and has no dependencies:
 Code written for `CGContext` ports by dropping the prefix from its types; `CGFloat` is `Double`.
 
 Each renderer has `init(pdf:size:)` (where its platform makes PDFs), `init(bitmap:scale:)` for pixels (`makeImage()` returns them), and an initializer wrapping the platform's own drawing target (`Cairo.Surface`, `CoreGraphics.CGContext`, `android.graphics.Canvas`, an HTML canvas).
+
+`SilicaPDF` writes PDF documents with nothing but `Silica`, for a program that draws with Onyx2D, which makes only bitmaps. `PDFRenderer(pdf:size:)` writes to a file, and `PDFRenderer(size:)` leaves the document in `data`. Each page may have its own size (`beginPage(size:)`). What PDF can't say, or isn't written yet:
+
+- Text is drawn as shapes, from fonts that give them (`OutlinedFontFace`, which Onyx2D's do). It can't be selected or searched, and text in other backends' fonts isn't drawn.
+- Shadows are sharp, and gradients cast none.
+- Porter and Duff's blend modes (`clear` and those after it) draw as `normal`.
+- Streams aren't compressed.
 
 Fonts by name (`Font(name:size:)`), PNG decoding (`Image(png:)`) and `BitmapContext` use the registered default backend. A backend registers itself when its first renderer is made, or explicitly:
 

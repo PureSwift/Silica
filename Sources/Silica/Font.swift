@@ -53,6 +53,15 @@ public extension FontFace {
     var xHeight: Double { capHeight * 0.7 }
 }
 
+/// A font face that gives its glyphs' shapes, for a renderer that draws them
+/// as paths.
+public protocol OutlinedFontFace: FontFace {
+
+    /// A glyph's shape as a fraction of the em, with y pointing down from a
+    /// baseline origin at zero, or nil if the glyph has none.
+    func path(of glyph: Glyph) -> Path?
+}
+
 /// A font at a size.
 public struct Font {
 
